@@ -2,7 +2,7 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "./db";
-import { DEFAULT_PRODUCTS, DEFAULT_DELIVERY_ZONES } from "@/config/catalog";
+import { DEFAULT_PRODUCTS, DEFAULT_DELIVERY_ZONES, isSoldOut } from "@/config/catalog";
 import { DEFAULT_SETTINGS } from "@/config/business";
 import type { ZoneRule } from "./delivery";
 
@@ -17,6 +17,7 @@ export type PublicProduct = {
   image: string | null;
   visual: string;
   accent: string;
+  soldOut: boolean;
 };
 
 export type PublicSettings = typeof DEFAULT_SETTINGS;
@@ -33,7 +34,7 @@ export const getActiveProducts = unstable_cache(
   async (): Promise<PublicProduct[]> => {
     try {
       const p = schema.products;
-      return await db
+      const rows = await db
         .select({
           id: p.id,
           name: p.name,
@@ -47,12 +48,13 @@ export const getActiveProducts = unstable_cache(
         .from(p)
         .where(eq(p.active, true))
         .orderBy(asc(p.sortOrder));
+      return rows.map((r) => ({ ...r, soldOut: isSoldOut(r.id) }));
     } catch (e) {
       console.error("[catalog] DB unavailable, using config defaults", e);
-      return DEFAULT_PRODUCTS.filter((p) => p.active).map((p) => ({ ...p, image: p.image ?? null }));
+      return DEFAULT_PRODUCTS.filter((p) => p.active).map((p) => ({ ...p, image: p.image ?? null, soldOut: isSoldOut(p.id) }));
     }
   },
-  ["active-products"],
+  ["active-products-soldout-v1"],
   { tags: [CACHE_TAGS.catalog], revalidate: 3600 },
 );
 

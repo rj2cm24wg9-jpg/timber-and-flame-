@@ -62,6 +62,11 @@ function GroupCard({ group, priority }: { group: Group; priority?: boolean }) {
             >
               {variantLabel(v)}
               <span className="block text-sm font-normal">{formatPenceShort(v.pricePence)}</span>
+              {v.soldOut && (
+                <span className="bg-ember-700 text-cream-50 mt-1 inline-block rounded px-2 py-0.5 text-xs font-bold tracking-widest uppercase">
+                  Sold out
+                </span>
+              )}
             </button>
           ))}
         </div>

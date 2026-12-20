@@ -26,6 +26,7 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
   const inBasket = useBasket()[product.id] ?? 0;
 
   function add() {
+    if (product.soldOut) return;
     basket.add(product.id, qty);
     setJustAdded(true);
     setQty(1);
@@ -35,7 +36,14 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
   return (
     <article className="group bg-cream-50 shadow-card ring-ink/5 flex flex-col overflow-hidden rounded-xl ring-1">
       <div className="bg-wood-800 relative aspect-[4/3] overflow-hidden">
-        <ProductVisual image={product.image} visual={product.visual} name={product.name} priority={priority} />
+        <div className={product.soldOut ? "h-full w-full opacity-60 grayscale" : "h-full w-full"}>
+          <ProductVisual image={product.image} visual={product.visual} name={product.name} priority={priority} />
+        </div>
+        {product.soldOut && (
+          <p className="bg-ember-700 text-cream-50 absolute top-3 left-3 rounded px-3 py-1 text-sm font-bold tracking-widest uppercase shadow">
+            Sold out
+          </p>
+        )}
       </div>
       <div className="relative flex flex-1 flex-col p-5 pl-7">
         <span className={`absolute inset-y-5 left-0 w-1.5 rounded-r ${STRIPE[product.accent] ?? "bg-ember-700"}`} aria-hidden />
@@ -54,14 +62,17 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
         <p className="text-ink-soft mt-3 flex-1">{product.shortDescription}</p>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <QuantityStepper value={qty} onChange={setQty} label={product.name} />
+          {!product.soldOut && <QuantityStepper value={qty} onChange={setQty} label={product.name} />}
           <button
             type="button"
             onClick={add}
-            className="btn btn-primary flex-1 whitespace-nowrap"
+            disabled={product.soldOut}
+            className="btn btn-primary flex-1 whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60"
             aria-describedby={`status-${product.id}`}
           >
-            {justAdded ? (
+            {product.soldOut ? (
+              "SOLD OUT"
+            ) : justAdded ? (
               <>
                 <CheckIcon className="h-5 w-5" /> Added
               </>
@@ -71,7 +82,8 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
           </button>
         </div>
         <p id={`status-${product.id}`} className="text-ink-soft mt-3 min-h-6 text-sm" aria-live="polite">
-          {inBasket > 0 && (
+          {product.soldOut && <span className="text-ember-700 font-bold">Sold out — temporarily unavailable.</span>}
+          {!product.soldOut && inBasket > 0 && (
             <>
               <span className="text-moss font-semibold">{inBasket} in your basket</span> ·{" "}
               <Link href="/basket" className="text-ember-700 font-semibold underline underline-offset-2">

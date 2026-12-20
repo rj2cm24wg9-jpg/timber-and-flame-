@@ -178,7 +178,8 @@ export function BasketCheckout(props: Props) {
   };
 
   const submitLabel = submitting ? "Placing order…" : pay === "CARD" ? `Pay ${formatPence(quote.totalPence)} securely` : "Place order";
-  const canSubmit = !submitting && !noDeliveryHere && payOptions.length > 0;
+  const hasSoldOut = quote.lines.some((l) => productById.get(l.productId)?.soldOut);
+  const canSubmit = !submitting && !noDeliveryHere && payOptions.length > 0 && !hasSoldOut;
 
   return (
     <div className="container-site py-8 md:py-12">
@@ -207,6 +208,7 @@ export function BasketCheckout(props: Props) {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{p.name}</p>
+                      {p.soldOut && <p className="text-ember-700 text-sm font-bold">SOLD OUT — please remove this item to continue.</p>}
                       <p className="text-ink-soft text-sm">
                         {formatPence(l.unitPricePence)} {p.unitLabel}
                       </p>

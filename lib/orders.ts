@@ -6,6 +6,7 @@ import { buildQuote, findZone, normalisePostcode } from "./delivery";
 import type { CheckoutInput } from "./validation";
 import type { OrderWithItems } from "@/db/schema";
 import { sendCustomerConfirmation, sendOwnerNotification } from "./email";
+import { isSoldOut } from "@/config/catalog";
 
 export class CheckoutError extends Error {
   constructor(
@@ -35,6 +36,9 @@ export async function getOrderWithItems(where: { id: string } | { accessToken: s
  */
 export async function createOrder(input: CheckoutInput, opts: { stripeAvailable: boolean }): Promise<OrderWithItems> {
   const ids = input.items.map((i) => i.productId);
+  if (ids.some(isSoldOut)) {
+    throw new CheckoutError("One of the items in your basket is sold out. Please remove it and review your basket.", "items");
+  }
   const [[settings], products, zones] = await Promise.all([
     db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1)),
     db

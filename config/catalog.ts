@@ -56,6 +56,20 @@ export const DEFAULT_DELIVERY_ZONES = [
   },
 ];
 
+/**
+ * Temporary stock status (20 Dec 2026): these products stay visible with
+ * their usual description, image and price, but cannot be added to the
+ * basket or ordered. Remove an id from this set to put it back on sale.
+ */
+export const SOLD_OUT_PRODUCT_IDS: ReadonlySet<string> = new Set([
+  "fully-seasoned-pickup-hardwood", // Fully Seasoned Hardwood Pickup Load — £190
+  "fully-seasoned-bulk-hardwood", // Fully Seasoned Hardwood Bulk Bag — £135
+]);
+
+export function isSoldOut(productId: string): boolean {
+  return SOLD_OUT_PRODUCT_IDS.has(productId);
+}
+
 /** Hard limits that protect against silly or abusive orders. */
 export const ORDER_LIMITS = {
   maxQuantityPerLine: 50,
