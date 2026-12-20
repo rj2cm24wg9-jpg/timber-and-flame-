@@ -63,7 +63,8 @@ export const DEFAULT_DELIVERY_ZONES = [
  */
 export const SOLD_OUT_PRODUCT_IDS: ReadonlySet<string> = new Set([
   "fully-seasoned-pickup-hardwood", // Fully Seasoned Hardwood Pickup Load — £190
-  "fully-seasoned-bulk-hardwood", // Fully Seasoned Hardwood Bulk Bag — £135
+  "fully-seasoned-bulk-hardwood", // Fully Seasoned Hardwood Bulk Bag — £135 (config id)
+  "fully-seasoned-bulk-bag", // Fully Seasoned Hardwood Bulk Bag — £135 (live database id)
 ]);
 
 export function isSoldOut(productId: string): boolean {
