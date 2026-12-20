@@ -87,16 +87,12 @@ async function send(order: OrderWithItems, audience: Audience, phone = ""): Prom
   const to = audience === "owner"
     ? process.env.ORDER_NOTIFICATION_EMAIL?.trim() || "timberandflame86@gmail.com"
     : order.email;
-  const context = { order: order.orderNumber, audience };
+  const context = { order: order.orderNumber, audience, to };
   const content = message(order, audience, phone);
-  if (!key) {
-    // Only use SMTP before any Resend attempt. A timeout can mean accepted mail.
+  const smtpSend = async (): Promise<boolean> => {
     const user = process.env.GMAIL_USER?.trim();
     const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
-    if (!user || !pass) {
-      console.error("[email] No delivery provider configured", context);
-      return false;
-    }
+    if (!user || !pass) return false;
     try {
       const nodemailer = (await import("nodemailer")).default;
       const smtp = nodemailer.createTransport({
@@ -106,15 +102,27 @@ async function send(order: OrderWithItems, audience: Audience, phone = ""): Prom
         from: `Timber & Flame <${user}>`, to, ...content,
         ...(audience === "owner" ? { replyTo: order.email } : {}),
       });
-      return info.accepted.length > 0;
+      if (info.accepted.length > 0) {
+        console.info("[email] Gmail accepted", { ...context, id: info.messageId });
+        return true;
+      }
+      return false;
     } catch {
       console.error("[email] SMTP failed", context);
       return false;
     }
+  };
+  if (!key) {
+    // Only use SMTP before any Resend attempt. A timeout can mean accepted mail.
+    if (!process.env.GMAIL_USER?.trim() || !process.env.GMAIL_APP_PASSWORD?.trim()) {
+      console.error("[email] No delivery provider configured", context);
+      return false;
+    }
+    return smtpSend();
   }
   if (!sender) {
     console.error("[email] Missing RESEND_FROM_EMAIL", context);
-    return false;
+    return audience === "owner" ? smtpSend() : false;
   }
   const from = sender.includes("<") ? sender : `Timber & Flame <${sender}>`;
   const body = JSON.stringify({
@@ -133,18 +141,24 @@ async function send(order: OrderWithItems, audience: Audience, phone = ""): Prom
       if (response.ok) {
         const result = await response.json();
         if (typeof result?.id === "string" && result.id) {
-          console.info("[email] Resend accepted", { ...context, id: result.id });
+          console.info("[email] Resend accepted", { ...context, from, id: result.id });
+          // Owner mail accepted by Resend was not landing in the owner's Gmail
+          // inbox (20 Dec 2026), while Gmail SMTP owner mail historically did.
+          // Dual-send the owner copy via Gmail too; duplicates thread together.
+          if (audience === "owner") await smtpSend();
           return true;
         }
       }
       console.error("[email] Resend did not confirm acceptance", { ...context, status: response.status });
-      if (!response.ok && response.status < 500 && ![408,429].includes(response.status)) return false;
+      if (!response.ok && response.status < 500 && ![408,429].includes(response.status)) {
+        return audience === "owner" ? smtpSend() : false;
+      }
     } catch {
       console.error("[email] Resend request failed", context);
     }
     if (!attempt) await new Promise(resolve => setTimeout(resolve, 500));
   }
-  return false;
+  return audience === "owner" ? smtpSend() : false;
 }
 
 export const sendOwnerNotification = (order: OrderWithItems) => send(order, "owner");
