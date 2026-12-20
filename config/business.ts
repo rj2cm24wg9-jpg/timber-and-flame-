@@ -1,0 +1,49 @@
+/**
+ * ─────────────────────────────────────────────────────────────
+ *  TIMBER & FLAME — CENTRAL BUSINESS CONFIGURATION
+ * ─────────────────────────────────────────────────────────────
+ *
+ * This file holds the *defaults* that seed the database the first
+ * time you run `npm run db:seed`.
+ *
+ * After seeding, the live values (prices, products on/off, phone,
+ * delivery charges, opening hours, etc.) are edited in the admin area
+ * at /admin — no rebuild or redeploy needed.
+ *
+ * Only the brand constants at the top of this file are baked into the
+ * build (business name, tagline, town). Everything marked `null` is
+ * UNKNOWN and deliberately left blank rather than invented.
+ */
+
+export const BRAND = {
+  name: "Timber & Flame Firewood",
+  shortName: "Timber & Flame",
+  tagline: "Quality Wood • Honest Prices",
+  town: "Crieff",
+  region: "Perthshire",
+  country: "GB",
+  /** Used in copy and schema.org areaServed. Only list confirmed areas. */
+  serviceAreaSummary: "Crieff and surrounding areas",
+} as const;
+
+/** Defaults written to the SiteSettings table on first seed. */
+export const DEFAULT_SETTINGS = {
+  phoneDisplay: "07535 759768",
+  /** E.164 format for tel: links and structured data. */
+  phoneE164: "+447535759768",
+  /** Public contact email — unknown, so left blank. */
+  contactEmail: null as string | null,
+  /** Street address — unknown, so left blank. Town/region come from BRAND. */
+  addressLine: null as string | null,
+  /** Free-text opening / availability info. Unknown — left blank. */
+  openingHours: null as string | null,
+  /** Where the honesty stand is. Unknown — left blank. */
+  standLocation: null as string | null,
+  /** Let customers place an order now and settle payment when contacted. */
+  payLaterEnabled: true,
+  /** Collection is off until the owner confirms how collection works. */
+  collectionEnabled: false,
+  collectionInstructions: null as string | null,
+  /** Optional banner shown across the top of the site. */
+  announcement: null as string | null,
+};
