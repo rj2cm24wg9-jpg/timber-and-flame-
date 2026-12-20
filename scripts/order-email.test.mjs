@@ -57,10 +57,18 @@ test("legacy named sender and corrected inbox fallback, no onboarding fallback",
   delete process.env.ORDER_NOTIFICATION_EMAIL;
   assert.ok(await sendOwnerNotification(order));
   assert.equal(calls[0].from, "Legacy <legacy@example.invalid>");
-  assert.deepEqual(calls[0].to, ["timberandflame86@gmail.com"]);
+  assert.deepEqual(calls[0].to, ["timberflame84@gmail.com"]);
   delete process.env.ORDER_EMAIL_FROM;
   assert.equal(await sendOwnerNotification(order), false);
   assert.equal(calls.length, 1);
+});
+
+test("wrong-variant owner address in env is overridden to timberflame84", async () => {
+  for (const dead of ["timberandflame84@gmail.com", "timberandflame86@gmail.com"]) {
+    process.env.ORDER_NOTIFICATION_EMAIL = dead;
+    assert.ok(await sendOwnerNotification(order));
+    assert.deepEqual(calls.at(-1).to, ["timberflame84@gmail.com"]);
+  }
 });
 
 test("unconfirmed, cancelled, refunded or sessionless cards cannot notify", async () => {

@@ -77,6 +77,11 @@ export const getSettings = unstable_cache(
       const [s] = await db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
       if (s) {
         const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = s;
+        // Wrong-variant contact addresses bounce (Gmail 550); never publish
+        // them — the correct inbox is timberflame84@gmail.com (no "and").
+        if (rest.contactEmail && /timberandflame(84|86)@gmail\.com/i.test(rest.contactEmail)) {
+          rest.contactEmail = DEFAULT_SETTINGS.contactEmail;
+        }
         return rest;
       }
     } catch (e) {
@@ -84,6 +89,6 @@ export const getSettings = unstable_cache(
     }
     return DEFAULT_SETTINGS;
   },
-  ["site-settings"],
+  ["site-settings-contact84-v3"],
   { tags: [CACHE_TAGS.settings], revalidate: 3600 },
 );

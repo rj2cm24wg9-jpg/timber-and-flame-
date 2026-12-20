@@ -5,6 +5,21 @@ import { BRAND } from "@/config/business";
 import { siteUrl } from "./site";
 
 type Audience = "owner" | "customer";
+
+/** Correct owner inbox: timber+flame+84, NO "and". Wrong variants bounce (Gmail 550). */
+export const OWNER_EMAIL = "timberflame84@gmail.com";
+const DEAD_OWNER_EMAILS = ["timberandflame84@gmail.com", "timberandflame86@gmail.com"];
+
+/**
+ * Single source of truth for the owner recipient: ORDER_NOTIFICATION_EMAIL,
+ * hard-guarded so a stale wrong-variant value in env/DB can never receive order mail.
+ */
+export function ownerEmail(): string {
+  const configured = process.env.ORDER_NOTIFICATION_EMAIL?.trim().toLowerCase();
+  if (configured && !DEAD_OWNER_EMAILS.includes(configured)) return configured;
+  if (configured) console.warn("[email] ORDER_NOTIFICATION_EMAIL is a wrong variant, using", OWNER_EMAIL);
+  return OWNER_EMAIL;
+}
 const escapeHtml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
@@ -84,9 +99,7 @@ async function send(order: OrderWithItems, audience: Audience, phone = ""): Prom
   if (!canNotify(order)) return false;
   const key = process.env.RESEND_API_KEY?.trim();
   const sender = process.env.RESEND_FROM_EMAIL?.trim() || process.env.ORDER_EMAIL_FROM?.trim();
-  const to = audience === "owner"
-    ? process.env.ORDER_NOTIFICATION_EMAIL?.trim() || "timberandflame86@gmail.com"
-    : order.email;
+  const to = audience === "owner" ? ownerEmail() : order.email;
   const context = { order: order.orderNumber, audience, to };
   const content = message(order, audience, phone);
   const smtpSend = async (): Promise<boolean> => {

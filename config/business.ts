@@ -31,8 +31,8 @@ export const DEFAULT_SETTINGS = {
   phoneDisplay: "07535 759768",
   /** E.164 format for tel: links and structured data. */
   phoneE164: "+447535759768",
-  /** Public contact email — unknown, so left blank. */
-  contactEmail: null as string | null,
+  /** Public contact email (timber+flame+84, no "and"). */
+  contactEmail: "timberflame84@gmail.com" as string | null,
   /** Street address — unknown, so left blank. Town/region come from BRAND. */
   addressLine: null as string | null,
   /** Free-text opening / availability info. Unknown — left blank. */
