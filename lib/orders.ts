@@ -152,7 +152,16 @@ export async function notifyOrderPlaced(orderId: string) {
     db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1)),
   ]);
   if (!order) return;
-  await Promise.allSettled([sendOwnerNotification(order), sendCustomerConfirmation(order, settings?.phoneDisplay ?? "")]);
+  const [owner] = await Promise.allSettled([
+    sendOwnerNotification(order),
+    sendCustomerConfirmation(order, settings?.phoneDisplay ?? ""),
+  ]);
+  // If the owner email didn't go out, release the claim so a later retry
+  // (e.g. Stripe webhook redelivery) can try again instead of losing it.
+  if (owner.status !== "fulfilled" || owner.value !== true) {
+    await db.update(schema.orders).set({ ownerNotifiedAt: null }).where(eq(schema.orders.id, orderId));
+    console.warn("[email] owner notification failed for", order.orderNumber, "— claim released for retry");
+  }
 }
 
 export const STATUS_LABELS = {

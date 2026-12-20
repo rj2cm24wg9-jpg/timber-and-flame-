@@ -7,11 +7,41 @@ import { siteUrl } from "./site";
 type FullOrder = OrderWithItems;
 
 /**
- * Sends email through Resend's HTTP API (no SDK needed).
- * If RESEND_API_KEY / ORDER_EMAIL_FROM aren't set, emails are skipped and
- * logged — orders are still saved and visible in /admin.
+ * Sends email via Gmail SMTP (GMAIL_USER + GMAIL_APP_PASSWORD, as configured
+ * in Vercel), falling back to Resend's HTTP API if RESEND_API_KEY /
+ * ORDER_EMAIL_FROM are set instead. If neither is configured, emails are
+ * skipped and logged — orders are still saved and visible in /admin.
  */
+async function sendViaGmail(to: string, subject: string, text: string, replyTo?: string): Promise<boolean | null> {
+  const user = process.env.GMAIL_USER?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+  if (!user || !pass) return null; // not configured — try Resend
+  try {
+    const nodemailer = (await import("nodemailer")).default;
+    const transporter = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user, pass },
+    });
+    const info = await transporter.sendMail({
+      from: process.env.ORDER_EMAIL_FROM?.trim() || `${BRAND.name} <${user}>`,
+      to,
+      subject,
+      text,
+      ...(replyTo ? { replyTo } : {}),
+    });
+    console.log(`[email] sent "${subject}" to ${to} via Gmail (${info.messageId})`);
+    return true;
+  } catch (e) {
+    console.error("[email] Gmail send failed", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
 async function send(to: string, subject: string, text: string, replyTo?: string): Promise<boolean> {
+  const gmail = await sendViaGmail(to, subject, text, replyTo);
+  if (gmail !== null) return gmail;
   const key = process.env.RESEND_API_KEY;
   const from = process.env.ORDER_EMAIL_FROM;
   if (!key || !from) {
@@ -65,11 +95,7 @@ function describe(order: FullOrder): string {
 }
 
 export async function sendOwnerNotification(order: FullOrder): Promise<boolean> {
-  const to = process.env.ORDER_NOTIFICATION_EMAIL;
-  if (!to) {
-    console.warn("[email] ORDER_NOTIFICATION_EMAIL not set — owner not emailed for", order.orderNumber);
-    return false;
-  }
+  const to = process.env.ORDER_NOTIFICATION_EMAIL?.trim() || "timberandflame84@gmail.com";
   return send(
     to,
     `New order ${order.orderNumber} — ${formatPence(order.totalPence)}${order.paymentStatus === "PAID" ? " (PAID)" : ""}`,
