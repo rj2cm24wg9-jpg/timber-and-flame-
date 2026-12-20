@@ -6,12 +6,44 @@ import { siteUrl } from "./site";
 
 type FullOrder = OrderWithItems;
 
+/** HTML version of the plain-text body so mail clients always render details. */
+function toHtml(text: string): string {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#111"><pre style="font-family:Arial,sans-serif;white-space:pre-wrap;margin:0">${esc}</pre></div>`;
+}
+
 /**
- * Sends email via Gmail SMTP (GMAIL_USER + GMAIL_APP_PASSWORD, as configured
- * in Vercel), falling back to Resend's HTTP API if RESEND_API_KEY /
- * ORDER_EMAIL_FROM are set instead. If neither is configured, emails are
- * skipped and logged — orders are still saved and visible in /admin.
+ * Sends email via Resend's HTTP API first (RESEND_API_KEY in Vercel;
+ * ORDER_EMAIL_FROM optional — defaults to Resend's onboarding@resend.dev
+ * test sender, which can only deliver to the Resend account owner's email
+ * until a custom domain is verified in Resend). Falls back to Gmail SMTP
+ * (GMAIL_USER + GMAIL_APP_PASSWORD) if Resend is not configured or rejects
+ * the send (e.g. customer confirmations before a domain is verified).
+ * If neither is configured, emails are skipped and logged — orders are
+ * still saved and visible in /admin.
  */
+async function sendViaResend(to: string, subject: string, text: string, replyTo?: string): Promise<boolean | null> {
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key) return null; // not configured — try Gmail
+  const from = process.env.ORDER_EMAIL_FROM?.trim() || `${BRAND.name} <onboarding@resend.dev>`;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject, text, html: toHtml(text), ...(replyTo ? { reply_to: replyTo } : {}) }),
+    });
+    if (!res.ok) {
+      console.error("[email] Resend send failed", res.status, await res.text().catch(() => ""));
+      return false;
+    }
+    const body = (await res.json().catch(() => null)) as { id?: string } | null;
+    console.log(`[email] sent "${subject}" to ${to} via Resend (${body?.id ?? "no id"})`);
+    return true;
+  } catch (e) {
+    console.error("[email] Resend send failed", e instanceof Error ? e.message : e);
+    return false;
+  }
+}
 async function sendViaGmail(to: string, subject: string, text: string, replyTo?: string): Promise<boolean | null> {
   const user = process.env.GMAIL_USER?.trim();
   const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
@@ -29,6 +61,7 @@ async function sendViaGmail(to: string, subject: string, text: string, replyTo?:
       to,
       subject,
       text,
+      html: toHtml(text),
       ...(replyTo ? { replyTo } : {}),
     });
     console.log(`[email] sent "${subject}" to ${to} via Gmail (${info.messageId})`);
@@ -40,24 +73,12 @@ async function sendViaGmail(to: string, subject: string, text: string, replyTo?:
 }
 
 async function send(to: string, subject: string, text: string, replyTo?: string): Promise<boolean> {
+  const resend = await sendViaResend(to, subject, text, replyTo);
+  if (resend === true) return true;
   const gmail = await sendViaGmail(to, subject, text, replyTo);
   if (gmail !== null) return gmail;
-  const key = process.env.RESEND_API_KEY;
-  const from = process.env.ORDER_EMAIL_FROM;
-  if (!key || !from) {
-    console.warn(`[email] not configured — skipped "${subject}" to ${to}`);
-    return false;
-  }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, text, ...(replyTo ? { reply_to: replyTo } : {}) }),
-  });
-  if (!res.ok) {
-    console.error("[email] send failed", res.status, await res.text().catch(() => ""));
-    return false;
-  }
-  return true;
+  console.warn(`[email] not configured — skipped "${subject}" to ${to}`);
+  return false;
 }
 
 function describe(order: FullOrder): string {
