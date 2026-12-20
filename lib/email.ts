@@ -4,139 +4,148 @@ import { formatPence } from "./money";
 import { BRAND } from "@/config/business";
 import { siteUrl } from "./site";
 
-type FullOrder = OrderWithItems;
+type Audience = "owner" | "customer";
+const escapeHtml = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+  .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 
-/** HTML version of the plain-text body so mail clients always render details. */
-function toHtml(text: string): string {
-  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#111"><pre style="font-family:Arial,sans-serif;white-space:pre-wrap;margin:0">${esc}</pre></div>`;
+export function canNotify(order: OrderWithItems) {
+  return order.status !== "CANCELLED" && (order.paymentMethod === "CARD"
+    ? order.paymentStatus === "PAID" && !!order.stripeSessionId
+    : order.paymentMethod === "PAY_LATER" && order.paymentStatus === "UNPAID");
 }
 
-/**
- * Sends email via Resend's HTTP API first (RESEND_API_KEY in Vercel;
- * ORDER_EMAIL_FROM optional — defaults to Resend's onboarding@resend.dev
- * test sender, which can only deliver to the Resend account owner's email
- * until a custom domain is verified in Resend). Falls back to Gmail SMTP
- * (GMAIL_USER + GMAIL_APP_PASSWORD) if Resend is not configured or rejects
- * the send (e.g. customer confirmations before a domain is verified).
- * If neither is configured, emails are skipped and logged — orders are
- * still saved and visible in /admin.
- */
-async function sendViaResend(to: string, subject: string, text: string, replyTo?: string): Promise<boolean | null> {
+function message(o: OrderWithItems, audience: Audience, phone: string) {
+  const owner = audience === "owner";
+  const paid = o.paymentStatus === "PAID";
+  const collection = o.fulfilment === "COLLECTION";
+  const pending = !collection && o.deliveryChargePence === null;
+  const total = formatPence(o.totalPence) + (pending ? " + delivery to be confirmed" : "");
+  const date = new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "long", timeStyle: "short", timeZone: "Europe/London",
+  }).format(o.createdAt);
+  const address = [o.addressLine1, o.addressLine2, o.town, o.postcode].filter(Boolean).join(", ");
+  const delivery = collection ? "Collection" : [
+    o.deliveryZoneName, pending ? "Charge to be confirmed" : o.deliveryChargePence === 0
+      ? "Free" : formatPence(o.deliveryChargePence!),
+  ].filter(Boolean).join(" — ");
+  const title = owner ? "New order" : "Thank you for your order";
+  const subject = owner ? `New order ${o.orderNumber} — ${total}${paid ? " (PAID)" : ""}`
+    : `${title} — ${o.orderNumber}`;
+  const link = owner ? `${siteUrl()}/admin/orders/${o.id}` : `${siteUrl()}/order/${o.accessToken}`;
+  const action = owner ? "Manage order" : "View your order";
+  const next = collection ? "We'll confirm when your order is ready to collect."
+    : "We'll contact you to arrange delivery" + (pending ? " and confirm the charge." : ".");
+  const intro = owner ? "" : `Hi ${o.customerName.split(" ")[0]}, ${paid
+    ? "we've received your card payment." : "no payment has been taken yet. We'll explain how to pay when we contact you."} ${next}`;
+  const contact = !owner && phone ? `Questions? Call ${phone}.` : "";
+  const lines = [...o.items].sort((a,b) => a.id.localeCompare(b.id)).map(i => ({
+    label: `${i.quantity} × ${i.productName} at ${formatPence(i.unitPricePence)} each`,
+    value: formatPence(i.lineTotalPence),
+  }));
+  const details = [
+    ["Fulfilment", collection ? "Collection" : "Delivery"],
+    ["Customer", o.customerName], ["Email", o.email], ["Phone", o.phone],
+    ["Delivery address", collection ? "Collection" : address],
+    ["Instructions", o.notes || "None supplied"],
+  ];
+  const payment = paid ? "Card · Paid" : "Pay later · Unpaid";
+  const text = [
+    BRAND.name, `${title} ${o.orderNumber}`, date + " (UK time)", intro, payment,
+    ...lines.map(i => `${i.label} = ${i.value}`),
+    "Subtotal: " + formatPence(o.subtotalPence), "Delivery: " + delivery, "Total: " + total,
+    ...details.map(([label,value]) => label + ": " + value), contact, action + ": " + link,
+  ].filter(Boolean).join("\n");
+  const e = escapeHtml;
+  const row = (label: string, value: string) => `<tr>
+    <td style="padding:10px 6px 10px 0;border-bottom:1px solid #e6dace">${e(label)}</td>
+    <td align="right" style="padding:10px 0;border-bottom:1px solid #e6dace">${e(value)}</td></tr>`;
+  const html = `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  <body style="margin:0;background:#f4ede4;color:#2b1b14;font:16px/1.5 Arial,sans-serif">
+  <div style="max-width:580px;margin:0 auto;background:#fff;overflow-wrap:anywhere">
+    <div style="background:#2b1b14;color:#fbf8f4;border-bottom:5px solid #972530;padding:18px 20px;font:bold 22px Georgia,serif">${e(BRAND.name)}</div>
+    <div style="padding:20px">
+      <h1 style="font:bold 25px Georgia,serif;margin:0">${title} ${e(o.orderNumber)}</h1>
+      <p>${e(date)} (UK time)<br><strong style="color:#7e1e24">${payment}</strong></p>
+      ${intro ? "<p>" + e(intro) + "</p>" : ""}
+      <table width="100%" style="border-collapse:collapse;table-layout:fixed;font-size:16px">
+        <tr><th align="left" width="65%">Products</th><th align="right">Amount</th></tr>
+        ${lines.map(i => row(i.label, i.value)).join("")}
+        ${row("Subtotal",formatPence(o.subtotalPence))}${row("Delivery",delivery)}
+      </table>
+      <p style="background:#fbf8f4;color:#7e1e24;padding:12px;font-size:19px"><strong>Total · ${e(total)}</strong></p>
+      ${details.map(([label,value]) => `<p style="word-break:break-word"><strong>${label}</strong><br>${e(value).replaceAll("\n","<br>")}</p>`).join("")}
+      <p>${e(contact)}</p>
+      <a href="${e(link)}" style="display:inline-block;background:#7e1e24;color:#fff;padding:13px 20px;border-radius:4px;text-decoration:none">${action}</a>
+    </div></div></body></html>`;
+  return { subject, text, html };
+}
+
+async function send(order: OrderWithItems, audience: Audience, phone = ""): Promise<boolean> {
+  if (!canNotify(order)) return false;
   const key = process.env.RESEND_API_KEY?.trim();
-  if (!key) return null; // not configured — try Gmail
-  const from = process.env.ORDER_EMAIL_FROM?.trim() || `${BRAND.name} <onboarding@resend.dev>`;
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, text, html: toHtml(text), ...(replyTo ? { reply_to: replyTo } : {}) }),
-    });
-    if (!res.ok) {
-      console.error("[email] Resend send failed", res.status, await res.text().catch(() => ""));
+  const sender = process.env.RESEND_FROM_EMAIL?.trim() || process.env.ORDER_EMAIL_FROM?.trim();
+  const to = audience === "owner"
+    ? process.env.ORDER_NOTIFICATION_EMAIL?.trim() || "timberandflame86@gmail.com"
+    : order.email;
+  const context = { order: order.orderNumber, audience };
+  const content = message(order, audience, phone);
+  if (!key) {
+    // Only use SMTP before any Resend attempt. A timeout can mean accepted mail.
+    const user = process.env.GMAIL_USER?.trim();
+    const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+    if (!user || !pass) {
+      console.error("[email] No delivery provider configured", context);
       return false;
     }
-    const body = (await res.json().catch(() => null)) as { id?: string } | null;
-    console.log(`[email] sent "${subject}" to ${to} via Resend (${body?.id ?? "no id"})`);
-    return true;
-  } catch (e) {
-    console.error("[email] Resend send failed", e instanceof Error ? e.message : e);
+    try {
+      const nodemailer = (await import("nodemailer")).default;
+      const smtp = nodemailer.createTransport({
+        service: "gmail", auth: { user, pass }, connectionTimeout: 5000, socketTimeout: 8000,
+      });
+      const info = await smtp.sendMail({
+        from: `Timber & Flame <${user}>`, to, ...content,
+        ...(audience === "owner" ? { replyTo: order.email } : {}),
+      });
+      return info.accepted.length > 0;
+    } catch {
+      console.error("[email] SMTP failed", context);
+      return false;
+    }
+  }
+  if (!sender) {
+    console.error("[email] Missing RESEND_FROM_EMAIL", context);
     return false;
   }
-}
-async function sendViaGmail(to: string, subject: string, text: string, replyTo?: string): Promise<boolean | null> {
-  const user = process.env.GMAIL_USER?.trim();
-  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
-  if (!user || !pass) return null; // not configured — try Resend
-  try {
-    const nodemailer = (await import("nodemailer")).default;
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com",
-      port: 465,
-      secure: true,
-      auth: { user, pass },
-    });
-    const info = await transporter.sendMail({
-      from: process.env.ORDER_EMAIL_FROM?.trim() || `${BRAND.name} <${user}>`,
-      to,
-      subject,
-      text,
-      html: toHtml(text),
-      ...(replyTo ? { replyTo } : {}),
-    });
-    console.log(`[email] sent "${subject}" to ${to} via Gmail (${info.messageId})`);
-    return true;
-  } catch (e) {
-    console.error("[email] Gmail send failed", e instanceof Error ? e.message : e);
-    return false;
+  const from = sender.includes("<") ? sender : `Timber & Flame <${sender}>`;
+  const body = JSON.stringify({
+    from, to: [to], ...content,
+    ...(audience === "owner" ? { reply_to: order.email } : {}),
+  });
+  // An ambiguous timeout must never switch providers or generate a new delivery key.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4000),
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json",
+          "Idempotency-Key": `order-${order.id}-${audience}` },
+        body,
+      });
+      if (response.ok) {
+        const result = await response.json();
+        if (typeof result?.id === "string" && result.id) {
+          console.info("[email] Resend accepted", { ...context, id: result.id });
+          return true;
+        }
+      }
+      console.error("[email] Resend did not confirm acceptance", { ...context, status: response.status });
+      if (!response.ok && response.status < 500 && ![408,429].includes(response.status)) return false;
+    } catch {
+      console.error("[email] Resend request failed", context);
+    }
+    if (!attempt) await new Promise(resolve => setTimeout(resolve, 500));
   }
-}
-
-async function send(to: string, subject: string, text: string, replyTo?: string): Promise<boolean> {
-  const resend = await sendViaResend(to, subject, text, replyTo);
-  if (resend === true) return true;
-  const gmail = await sendViaGmail(to, subject, text, replyTo);
-  if (gmail !== null) return gmail;
-  console.warn(`[email] not configured — skipped "${subject}" to ${to}`);
   return false;
 }
 
-function describe(order: FullOrder): string {
-  const lines = order.items.map(
-    (i) => `  ${i.quantity} × ${i.productName} @ ${formatPence(i.unitPricePence)} = ${formatPence(i.lineTotalPence)}`,
-  );
-  const delivery =
-    order.fulfilment === "COLLECTION"
-      ? "Collection"
-      : order.deliveryChargePence === null
-        ? `${order.deliveryZoneName} — charge to be confirmed`
-        : order.deliveryChargePence === 0
-          ? `${order.deliveryZoneName} — FREE`
-          : `${order.deliveryZoneName} — ${formatPence(order.deliveryChargePence)}`;
-  const address =
-    order.fulfilment === "DELIVERY" ? [order.addressLine1, order.addressLine2, order.town, order.postcode].filter(Boolean).join(", ") : "—";
-  return [
-    `Order ${order.orderNumber}`,
-    ``,
-    ...lines,
-    ``,
-    `Subtotal: ${formatPence(order.subtotalPence)}`,
-    `Delivery: ${delivery}`,
-    `Total:    ${formatPence(order.totalPence)}${order.deliveryChargePence === null && order.fulfilment === "DELIVERY" ? " + delivery (TBC)" : ""}`,
-    `Payment:  ${order.paymentMethod === "CARD" ? "Card (Stripe)" : "Pay later"} — ${order.paymentStatus}`,
-    ``,
-    `Name:     ${order.customerName}`,
-    `Phone:    ${order.phone}`,
-    `Email:    ${order.email}`,
-    `Address:  ${address}`,
-    order.notes ? `Notes:    ${order.notes}` : "",
-  ]
-    .filter((l) => l !== "")
-    .join("\n");
-}
-
-export async function sendOwnerNotification(order: FullOrder): Promise<boolean> {
-  const to = process.env.ORDER_NOTIFICATION_EMAIL?.trim() || "timberandflame84@gmail.com";
-  return send(
-    to,
-    `New order ${order.orderNumber} — ${formatPence(order.totalPence)}${order.paymentStatus === "PAID" ? " (PAID)" : ""}`,
-    `${describe(order)}\n\nManage: ${siteUrl()}/admin/orders/${order.id}`,
-    order.email,
-  );
-}
-
-export async function sendCustomerConfirmation(order: FullOrder, phoneDisplay: string): Promise<boolean> {
-  const next =
-    order.fulfilment === "COLLECTION"
-      ? "We'll be in touch to confirm when your order is ready to collect."
-      : "We'll be in touch to arrange delivery" + (order.deliveryChargePence === null ? " and confirm the delivery charge." : ".");
-  const pay =
-    order.paymentStatus === "PAID"
-      ? "Your card payment has been received."
-      : "No payment has been taken yet — we'll confirm how to pay when we contact you.";
-  return send(
-    order.email,
-    `Thank you for your order — ${order.orderNumber}`,
-    `Hi ${order.customerName.split(" ")[0]},\n\nThanks for ordering from ${BRAND.name}.\n\n${describe(order)}\n\n${pay}\n${next}\n\nQuestions? Call ${phoneDisplay}.\n\nView your order: ${siteUrl()}/order/${order.accessToken}\n\n${BRAND.name}\n${BRAND.town}, ${BRAND.region}`,
-  );
-}
+export const sendOwnerNotification = (order: OrderWithItems) => send(order, "owner");
+export const sendCustomerConfirmation = (order: OrderWithItems, phone: string) => send(order, "customer", phone);

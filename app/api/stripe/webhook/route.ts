@@ -25,8 +25,8 @@ export async function POST(req: Request) {
   let event: Stripe.Event;
   try {
     event = getStripe().webhooks.constructEvent(raw, signature, secret);
-  } catch (e) {
-    console.warn("[stripe] bad signature", (e as Error).message);
+  } catch {
+    console.warn("[stripe] bad signature");
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   if (!orderId) return NextResponse.json({ received: true });
 
   const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, orderId));
-  if (!order || order.stripeSessionId !== session.id) {
+  if (!order || order.paymentMethod !== "CARD" || order.stripeSessionId !== session.id) {
     console.warn("[stripe] session/order mismatch", session.id, orderId);
     return NextResponse.json({ received: true });
   }
@@ -58,7 +58,10 @@ export async function POST(req: Request) {
         })
         .where(and(eq(schema.orders.id, orderId), ne(schema.orders.paymentStatus, "PAID")))
         .returning({ id: schema.orders.id });
-      if (updated.length) await notifyOrderPlaced(orderId);
+      // A verified redelivery can recover a missing owner email without paying twice.
+      if (!await notifyOrderPlaced(orderId, updated.length > 0)) {
+        return NextResponse.json({ error: "Notification pending" }, { status: 503 });
+      }
       break;
     }
     case "checkout.session.async_payment_failed":

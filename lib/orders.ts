@@ -1,11 +1,11 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "./db";
 import { buildQuote, findZone, normalisePostcode } from "./delivery";
 import type { CheckoutInput } from "./validation";
 import type { OrderWithItems } from "@/db/schema";
-import { sendCustomerConfirmation, sendOwnerNotification } from "./email";
+import { canNotify, sendCustomerConfirmation, sendOwnerNotification } from "./email";
 import { isSoldOut } from "@/config/catalog";
 
 export class CheckoutError extends Error {
@@ -136,31 +136,45 @@ export async function createOrder(input: CheckoutInput, opts: { stripeAvailable:
   throw new Error("Could not allocate an order number");
 }
 
-/**
- * Sends owner + customer emails exactly once per order. The conditional
- * update acts as a lock, so a retried Stripe webhook can't double-send.
- */
-export async function notifyOrderPlaced(orderId: string) {
-  const claimed = await db
-    .update(schema.orders)
-    .set({ ownerNotifiedAt: new Date() })
-    .where(and(eq(schema.orders.id, orderId), isNull(schema.orders.ownerNotifiedAt)))
-    .returning({ id: schema.orders.id });
-  if (claimed.length === 0) return;
-  const [order, [settings]] = await Promise.all([
-    getOrderWithItems({ id: orderId }),
-    db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1)),
-  ]);
-  if (!order) return;
-  const [owner] = await Promise.allSettled([
-    sendOwnerNotification(order),
-    sendCustomerConfirmation(order, settings?.phoneDisplay ?? ""),
-  ]);
-  // If the owner email didn't go out, release the claim so a later retry
-  // (e.g. Stripe webhook redelivery) can try again instead of losing it.
-  if (owner.status !== "fulfilled" || owner.value !== true) {
-    await db.update(schema.orders).set({ ownerNotifiedAt: null }).where(eq(schema.orders.id, orderId));
-    console.warn("[email] owner notification failed for", order.orderNumber, "— claim released for retry");
+// Serialize duplicate callbacks. A failed invocation cannot leave a committed
+// "sent" marker. Resend also deduplicates a retry after acceptance but before commit.
+export async function notifyOrderPlaced(orderId: string, firstCardPayment = false): Promise<boolean> {
+  try {
+    return await db.transaction(async (tx) => {
+      const [row] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).for("update");
+      if (!row) return false;
+      // A duplicate webhook may acquire this lock before the first payment handler.
+      // Only the handler that changed the payment status sends the card confirmation.
+      const confirmCard = row.paymentMethod === "CARD" && firstCardPayment;
+      if (row.ownerNotifiedAt && !confirmCard) return true;
+      const items = await tx.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, orderId));
+      const order = { ...row, items };
+      if (!canNotify(order)) return true;
+
+      const customer = async () => {
+        if (order.paymentMethod === "CARD" && !confirmCard) return;
+        const [settings] = await tx.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
+        if (!await sendCustomerConfirmation(order, settings?.phoneDisplay ?? "")) {
+          console.warn("[email] Customer confirmation failed", order.orderNumber);
+        }
+      };
+      const [owner, confirmation] = await Promise.allSettled([
+        row.ownerNotifiedAt ? true : sendOwnerNotification(order),
+        customer(),
+      ]);
+      if (confirmation.status === "rejected") console.error("[email] Customer confirmation unavailable", order.orderNumber);
+      if (owner.status !== "fulfilled" || !owner.value) {
+        console.error("[email] Owner notification pending", order.orderNumber);
+        return false;
+      }
+      if (row.ownerNotifiedAt) return true;
+      await tx.update(schema.orders).set({ ownerNotifiedAt: new Date() }).where(eq(schema.orders.id, orderId));
+      return true;
+    });
+  } catch {
+    // The order already exists. Never return a checkout error that invites a second purchase.
+    console.error("[email] Notification transaction failed", orderId);
+    return false;
   }
 }
 
