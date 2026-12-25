@@ -1,79 +1,54 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import bags from "@/public/images/firewood-bags.jpg";
-import { Eyebrow, FinalCta, HonestyStandSection } from "@/components/sections";
+import Link from "next/link";
+import bulk from "@/public/images/bulk-bag-of-logs.jpg";
+import { HonestyStand, PageHeader } from "@/components/sections";
 import { getSettings } from "@/lib/catalog";
 
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "About Us — Local Firewood Supplier in Crieff",
+  title: "About us, your local firewood supplier",
   description:
-    "Timber & Flame is a small local firewood supplier based in Crieff, Perthshire, selling seasoned firewood, kindling and road salt at honest prices.",
+    "Timber & Flame is a small firewood business based in Crieff, Perthshire, selling logs, kindling and road salt from an honesty stand and by delivery.",
   alternates: { canonical: "/about" },
   openGraph: { url: "/about" },
 };
-
-const VALUES = [
-  ["Local", "We're based in Crieff and supply Crieff and the surrounding area."],
-  ["Straightforward", "A few good products, sold by the bag. Nothing complicated."],
-  ["Honest pricing", "The price on the board is the price you pay — online and at the stand."],
-  ["Convenient delivery", "Free delivery anywhere in Crieff, and surrounding areas too."],
-  ["Quality firewood", "Seasoned logs, bagged and ready to burn."],
-];
 
 export default async function AboutPage() {
   const settings = await getSettings();
   return (
     <>
-      <section className="slats text-cream-100">
-        <div className="container-site py-10 md:py-14">
-          <Eyebrow tone="light">About</Eyebrow>
-          <h1 className="mt-2 text-4xl font-bold md:text-5xl">A local firewood supplier in Crieff</h1>
-        </div>
-      </section>
+      <PageHeader title="Quality wood, honest prices">
+        <p>It&apos;s on our price board, and it&apos;s how we run the business.</p>
+      </PageHeader>
 
-      <section className="container-site grid gap-10 py-12 md:grid-cols-2 md:items-center md:py-16">
-        <div className="text-ink-soft space-y-4 text-lg">
+      <div className="container-site grid gap-8 py-12 md:grid-cols-2 md:items-center md:gap-14 md:py-16">
+        <div className="space-y-4 text-xl">
           <p>
-            <strong className="text-ink">Timber &amp; Flame Firewood</strong> is a small, local business based in Crieff, Perthshire. We
-            supply seasoned firewood, kindling and road salt to homes in Crieff and the surrounding area.
+            Timber &amp; Flame is a small, local firewood business in Crieff. We sell logs, kindling and road salt to homes in the town and
+            the surrounding area.
           </p>
           <p>
-            Our motto is on every sign we put up — <em>Quality Wood • Honest Prices</em>. You&apos;ll find us at our honesty stand in
-            Crieff, and now you can order online and have your bags delivered.
+            Some people stop at our honesty stand for a bag on the way home. Others want a full pickup load brought to the house and
+            stacked. We&apos;re happy to do either.
           </p>
-          <p>Thank you for supporting a local small business — and keep warm!</p>
+          <p>
+            We keep the range short and the prices in plain view, and we tell you whether logs are fully seasoned or still need time to dry.
+          </p>
+          <Link href="/shop" className="btn btn-primary mt-3">
+            Shop firewood
+          </Link>
         </div>
-        <div className="shadow-card ring-ink/10 relative overflow-hidden rounded-xl ring-1">
-          <Image
-            src={bags}
-            alt="Red net bags filled with split firewood logs"
-            sizes="(min-width: 768px) 50vw, 100vw"
-            placeholder="blur"
-            className="h-auto w-full"
-          />
-        </div>
-      </section>
-
-      <section aria-labelledby="values-heading" className="border-ink/10 bg-cream-50 border-t">
-        <div className="container-site py-12 md:py-16">
-          <h2 id="values-heading" className="text-3xl font-bold">
-            What we&apos;re about
-          </h2>
-          <dl className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
-            {VALUES.map(([t, d]) => (
-              <div key={t} className="border-ember-700 border-t-4 pt-4">
-                <dt className="label text-lg font-semibold">{t}</dt>
-                <dd className="text-ink-soft mt-1">{d}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      <HonestyStandSection settings={settings} />
-      <FinalCta phoneDisplay={settings.phoneDisplay} phoneE164={settings.phoneE164} />
+        <Image
+          src={bulk}
+          alt="A bulk bag filled to the top with split logs"
+          sizes="(min-width: 768px) 560px, 100vw"
+          placeholder="blur"
+          className="aspect-[4/3] w-full rounded-md object-cover"
+        />
+      </div>
+      <HonestyStand settings={settings} />
     </>
   );
 }

@@ -1,57 +1,59 @@
 "use client";
 
+import { useState, type Ref } from "react";
 import { MinusIcon, PlusIcon } from "./icons";
 import { ORDER_LIMITS } from "@/config/catalog";
 
+/** Quantity box with − and +. With `min={0}`, taking it below 1 removes the item. */
 export function QuantityStepper({
   value,
   onChange,
   label,
   min = 1,
-  size = "md",
+  plusRef,
+  compact = false,
 }: {
   value: number;
   onChange: (v: number) => void;
   label: string;
   min?: number;
-  size?: "md" | "sm";
+  plusRef?: Ref<HTMLButtonElement>;
+  /** Narrower on phones, for the price board */
+  compact?: boolean;
 }) {
   const max = ORDER_LIMITS.maxQuantityPerLine;
-  const h = size === "sm" ? "h-10 w-10" : "h-12 w-12";
+  // What's being typed, kept apart from the real quantity so the box can be emptied and retyped.
+  const [draft, setDraft] = useState<string | null>(null);
+  const button = `grid h-11 place-items-center ${compact ? "w-9 sm:w-11" : "w-11"} hover:bg-paint-100 disabled:opacity-35 disabled:hover:bg-transparent`;
+
   return (
-    <div
-      className="border-cream-300 inline-flex items-center rounded-lg border-[1.5px] bg-white"
-      role="group"
-      aria-label={`Quantity for ${label}`}
-    >
-      <button
-        type="button"
-        className={`${h} text-ink hover:bg-cream-100 grid place-items-center rounded-l-lg disabled:opacity-35`}
-        onClick={() => onChange(Math.max(min, value - 1))}
-        disabled={value <= min}
-        aria-label={`Decrease ${label} quantity`}
-      >
+    <div className="border-ink inline-flex items-center rounded-md border-2 bg-white" role="group" aria-label={`Quantity of ${label}`}>
+      <button type="button" className={button} onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`One less ${label}`}>
         <MinusIcon className="h-5 w-5" />
       </button>
       <input
-        type="number"
+        type="text"
         inputMode="numeric"
-        min={min}
-        max={max}
-        value={value}
+        maxLength={2}
+        value={draft ?? value}
+        onFocus={(e) => e.target.select()}
         onChange={(e) => {
-          const n = Number.parseInt(e.target.value, 10);
-          if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, n)));
+          const text = e.target.value.replace(/\D/g, "");
+          setDraft(text);
+          const n = Number.parseInt(text, 10);
+          if (n >= 1) onChange(Math.min(max, n));
         }}
-        className="label text-ink h-10 w-12 [appearance:textfield] bg-transparent text-center text-lg font-semibold focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
-        aria-label={`${label} quantity`}
+        onBlur={() => setDraft(null)}
+        className={`h-11 text-center text-xl font-bold ${compact ? "w-8 sm:w-10" : "w-10"}`}
+        aria-label={`How many: ${label}`}
       />
       <button
+        ref={plusRef}
         type="button"
-        className={`${h} text-ink hover:bg-cream-100 grid place-items-center rounded-r-lg disabled:opacity-35`}
-        onClick={() => onChange(Math.min(max, value + 1))}
+        className={button}
+        onClick={() => onChange(value + 1)}
         disabled={value >= max}
-        aria-label={`Increase ${label} quantity`}
+        aria-label={`One more ${label}`}
       >
         <PlusIcon className="h-5 w-5" />
       </button>

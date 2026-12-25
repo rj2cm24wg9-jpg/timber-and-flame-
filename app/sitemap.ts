@@ -1,19 +1,11 @@
 import type { MetadataRoute } from "next";
+import { getActiveProducts } from "@/lib/catalog";
 import { siteUrl } from "@/lib/site";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const base = siteUrl();
-  const pages: [string, number][] = [
-    ["", 1],
-    ["/shop", 0.9],
-    ["/delivery", 0.8],
-    ["/about", 0.6],
-    ["/contact", 0.7],
-  ];
-  return pages.map(([path, priority]) => ({
-    url: `${base}${path}`,
-    lastModified: new Date(),
-    changeFrequency: "weekly",
-    priority,
-  }));
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const products = await getActiveProducts();
+  const paths = ["", "/shop", ...products.map((p) => `/shop/${p.id}`), "/delivery", "/guide", "/about", "/contact", "/privacy"];
+  return paths.map((path) => ({ url: `${siteUrl()}${path}` }));
 }

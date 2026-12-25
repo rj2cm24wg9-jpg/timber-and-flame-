@@ -28,7 +28,7 @@ export const checkoutSchema = z
     paymentMethod: z.enum(["CARD", "PAY_LATER"]),
     customerName: trimmed(80).min(2, "Please enter your name"),
     phone,
-    email: z.email("Please enter a valid email address").max(120),
+    email: trimmed(120).pipe(z.email("Please enter a valid email address")),
     addressLine1: trimmed(120).optional().default(""),
     addressLine2: trimmed(120).optional().default(""),
     town: trimmed(60).optional().default(""),

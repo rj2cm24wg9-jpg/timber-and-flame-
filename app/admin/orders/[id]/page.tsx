@@ -23,29 +23,29 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
 
   return (
     <div className="max-w-4xl">
-      <Link href="/admin" className="text-ember-700 text-sm font-semibold underline">
-        ← All orders
+      <Link href="/admin" className="text-net-700 text-base font-bold underline">
+        Back to all orders
       </Link>
       <div className="mt-3 flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="label text-4xl font-semibold tracking-wider">{order.orderNumber}</h1>
+        <h1 className="text-4xl font-bold tracking-wider">{order.orderNumber}</h1>
         <p className="text-ink-soft">Placed {fmtDate(order.createdAt)}</p>
       </div>
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
-        <section className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-5 ring-1">
-          <h2 className="label text-ink-soft text-sm">Customer</h2>
-          <p className="mt-1 text-xl font-semibold">{order.customerName}</p>
+        <section className="sheet p-5">
+          <h2 className="text-ink-soft text-base font-bold">Customer</h2>
+          <p className="mt-1 text-xl font-bold">{order.customerName}</p>
           <p className="mt-2">
-            <a href={`tel:${order.phone.replace(/[^\d+]/g, "")}`} className="text-ember-700 font-semibold underline">
+            <a href={`tel:${order.phone.replace(/[^\d+]/g, "")}`} className="text-net-700 font-bold underline">
               {order.phone}
             </a>
           </p>
           <p>
-            <a href={`mailto:${order.email}`} className="text-ember-700 underline">
+            <a href={`mailto:${order.email}`} className="text-net-700 underline">
               {order.email}
             </a>
           </p>
-          <h2 className="label text-ink-soft mt-5 text-sm">{order.fulfilment === "DELIVERY" ? "Deliver to" : "Collection"}</h2>
+          <h2 className="text-ink-soft mt-5 text-base font-bold">{order.fulfilment === "DELIVERY" ? "Deliver to" : "Collection"}</h2>
           {order.fulfilment === "DELIVERY" ? (
             <>
               <address className="mt-1 not-italic">
@@ -54,10 +54,10 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 <br />
                 {order.town} {order.postcode}
               </address>
-              <p className="mt-1 text-sm">
+              <p className="mt-1 text-base">
                 Zone: <strong>{order.deliveryZoneName}</strong> ·{" "}
                 <a
-                  className="text-ember-700 underline"
+                  className="text-net-700 underline"
                   target="_blank"
                   rel="noopener noreferrer"
                   href={`https://www.google.com/maps/search/?api=1&query=${mapsQuery}`}
@@ -71,16 +71,16 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
           )}
           {order.notes && (
             <>
-              <h2 className="label text-ink-soft mt-5 text-sm">Customer notes</h2>
+              <h2 className="text-ink-soft mt-5 text-base font-bold">Customer notes</h2>
               <p className="mt-1 whitespace-pre-line">{order.notes}</p>
             </>
           )}
         </section>
 
-        <section className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-5 ring-1">
-          <h2 className="label text-ink-soft text-sm">Items</h2>
+        <section className="sheet p-5">
+          <h2 className="text-ink-soft text-base font-bold">Items</h2>
           <table className="mt-2 w-full text-left">
-            <tbody className="divide-ink/10 divide-y">
+            <tbody className="divide-line divide-y">
               {order.items.map((i) => (
                 <tr key={i.id}>
                   <td className="py-2">
@@ -100,7 +100,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                 <td className="py-2" colSpan={2}>
                   Delivery
                 </td>
-                <td className={`py-2 text-right ${tbc ? "text-ember-700 font-semibold" : ""}`}>
+                <td className={`py-2 text-right ${tbc ? "text-net-700 font-bold" : ""}`}>
                   {order.fulfilment === "COLLECTION"
                     ? "—"
                     : tbc
@@ -110,26 +110,26 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                         : formatPence(order.deliveryChargePence!)}
                 </td>
               </tr>
-              <tr className="label text-lg">
+              <tr className="text-lg font-bold">
                 <td className="py-2" colSpan={2}>
                   Total
                 </td>
-                <td className="py-2 text-right font-semibold">
+                <td className="py-2 text-right font-bold">
                   {formatPence(order.totalPence)}
                   {tbc && " + delivery"}
                 </td>
               </tr>
             </tbody>
           </table>
-          <p className="mt-3 text-sm">
+          <p className="mt-3 text-base">
             <strong>Payment:</strong> {order.paymentMethod === "CARD" ? "Card (Stripe)" : "Pay later"} —{" "}
             {PAYMENT_LABELS[order.paymentStatus]}
           </p>
-          {order.stripePaymentIntentId && <p className="text-ink-soft mt-1 text-xs">Stripe payment: {order.stripePaymentIntentId}</p>}
+          {order.stripePaymentIntentId && <p className="text-ink-soft mt-1 text-base">Stripe payment: {order.stripePaymentIntentId}</p>}
         </section>
       </div>
 
-      <section className="bg-cream-50 shadow-card ring-ink/5 mt-6 rounded-xl p-5 ring-1">
+      <section className="sheet mt-6 p-5">
         <h2 className="text-2xl font-bold">Update order</h2>
         <ActionForm action={updateOrderAction} submitLabel="Update order" className="mt-4">
           <input type="hidden" name="id" value={order.id} />
@@ -175,7 +175,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
             )}
           </div>
           {order.paymentMethod === "CARD" && (
-            <p className="text-ink-soft mt-3 text-sm">
+            <p className="text-ink-soft mt-3 text-base">
               Card payment status is updated automatically by Stripe. Refunds are made from the Stripe dashboard.
             </p>
           )}

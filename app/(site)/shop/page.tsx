@@ -1,68 +1,83 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ProductGroups } from "@/components/product-groups";
-import { Eyebrow } from "@/components/sections";
-import { TruckIcon } from "@/components/icons";
+import { ProductPanel } from "@/components/product-panel";
+import { PageHeader } from "@/components/sections";
 import { getActiveProducts, getSettings } from "@/lib/catalog";
+import { groupProducts } from "@/lib/products";
 
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: "Shop Firewood, Kindling & Road Salt",
+  title: "Buy logs, kindling and road salt",
   description:
-    "Buy seasoned firewood, kindling and road salt online from Timber & Flame in Crieff. Clear per-bag prices and free delivery anywhere in Crieff.",
+    "Order seasoned firewood by the net bag, bulk bag or pickup load, plus kindling and road salt. Clear prices with delivery in Crieff included.",
   alternates: { canonical: "/shop" },
   openGraph: { url: "/shop" },
 };
 
 export default async function ShopPage() {
   const [products, settings] = await Promise.all([getActiveProducts(), getSettings()]);
+  const groups = groupProducts(products);
+  const sections = [
+    {
+      id: "fully-seasoned",
+      heading: "Fully seasoned logs",
+      blurb: "Dried for longer, so they light more easily. Choose these to use soon.",
+      wide: true,
+      groups: groups.filter((g) => g.seasoning === "full"),
+    },
+    {
+      id: "part-seasoned",
+      heading: "Part-seasoned logs",
+      blurb: "Cheaper, because they need more time to dry before they burn well. Choose these if you have somewhere to store them.",
+      wide: true,
+      groups: groups.filter((g) => g.seasoning === "part"),
+    },
+    { id: "bags", heading: "Bags, kindling and salt", blurb: null, wide: false, groups: groups.filter((g) => g.seasoning === null) },
+  ].filter((s) => s.groups.length > 0);
+
   return (
     <>
-      <section className="slats text-cream-100">
-        <div className="container-site py-10 md:py-14">
-          <Eyebrow tone="light">Shop</Eyebrow>
-          <h1 className="mt-2 text-4xl font-bold md:text-5xl">Firewood, kindling &amp; road salt</h1>
-          <p className="text-cream-200/85 mt-3 max-w-2xl text-lg">
-            Every price includes delivery within Crieff. Choose how many you need and add them to your basket — you&apos;ll see your total before you order.
-          </p>
-        </div>
-      </section>
-
-      <div className="border-ink/10 bg-cream-50 border-b">
-        <p className="container-site flex items-center gap-2 py-3 text-sm font-semibold">
-          <TruckIcon className="text-ember-700 h-5 w-5" /> Free delivery anywhere in Crieff ·{" "}
-          <Link href="/delivery" className="text-ember-700 underline underline-offset-2">
+      <PageHeader title="Shop firewood, kindling and salt">
+        <p>
+          Every price includes delivery in Crieff.{" "}
+          <Link href="/delivery" className="font-bold underline underline-offset-4">
             Outside Crieff?
           </Link>
         </p>
-      </div>
+      </PageHeader>
 
-      <section aria-label="Products" className="container-site py-10 md:py-14">
-        {products.length === 0 ? (
-          <p className="bg-cream-50 rounded-lg p-6 text-lg">
-            Nothing is available to order online right now. Please call{" "}
-            <a className="text-ember-700 font-semibold underline" href={`tel:${settings.phoneE164}`}>
-              {settings.phoneDisplay}
-            </a>
-            .
-          </p>
-        ) : (
-          <ProductGroups products={products} />
-        )}
-        <div className="mt-10 flex flex-col items-center gap-3 text-center">
-          <Link href="/basket" className="btn btn-primary px-10">
-            Go to basket
-          </Link>
-          <p className="text-ink-soft">
-            Need a larger amount or have a question? Call{" "}
-            <a className="text-ember-700 font-semibold underline underline-offset-2" href={`tel:${settings.phoneE164}`}>
-              {settings.phoneDisplay}
-            </a>
-            .
-          </p>
-        </div>
-      </section>
+      <div className="container-site space-y-14 py-10 md:py-14">
+        {sections.map((s, si) => (
+          <section key={s.id} aria-labelledby={s.id}>
+            <h2 id={s.id} className="text-3xl md:text-4xl">
+              {s.heading}
+            </h2>
+            {s.blurb && (
+              <p className="mt-2 max-w-2xl">
+                {s.blurb}{" "}
+                <Link href="/guide" className="link">
+                  Help me choose
+                </Link>
+              </p>
+            )}
+            <div className={`mt-6 grid gap-6 ${s.wide ? "" : "md:grid-cols-3"}`}>
+              {s.groups.map((g, i) => (
+                <ProductPanel key={g.key} group={g} wide={s.wide} preload={si === 0 && i === 0} />
+              ))}
+            </div>
+          </section>
+        ))}
+        <p className="text-xl">
+          {sections.length === 0
+            ? "Nothing is available to order online right now. Call "
+            : "Need a bigger order, or have a question? Call "}
+          <a className="link" href={`tel:${settings.phoneE164}`}>
+            {settings.phoneDisplay}
+          </a>
+          .
+        </p>
+      </div>
     </>
   );
 }

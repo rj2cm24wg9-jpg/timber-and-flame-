@@ -1,135 +1,83 @@
 import Image from "next/image";
-import Link from "next/link";
-import standPhoto from "@/public/images/honesty-stand.jpg";
-import priceBoard from "@/public/images/price-board.jpg";
+import standPhoto from "@/public/images/stand.jpg";
 import { formatPence } from "@/lib/money";
 import type { ZoneRule } from "@/lib/delivery";
 import type { PublicSettings } from "@/lib/catalog";
-import { HandshakeIcon, PhoneIcon, PinIcon, TruckIcon } from "./icons";
+import { PhoneIcon } from "./icons";
 
-export function Eyebrow({ children, tone = "ember" }: { children: React.ReactNode; tone?: "ember" | "light" }) {
+/** Page title on the stand's painted slats, under its roof. */
+export function PageHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <p className={`label flex items-center gap-3 text-sm ${tone === "light" ? "text-ember-200" : "text-ember-700"}`}>
-      <span className={`h-px w-8 ${tone === "light" ? "bg-ember-200/60" : "bg-ember-700/60"}`} aria-hidden />
-      {children}
-    </p>
+    <div className="slats">
+      <div className="roof-edge" aria-hidden />
+      <div className="container-site py-9 md:py-14">
+        <h1 className="max-w-3xl text-4xl md:text-5xl">{title}</h1>
+        {children && <div className="mt-5 max-w-2xl text-xl">{children}</div>}
+      </div>
+    </div>
   );
 }
 
 /** Plain-English wording for a zone's charge. Never invents a figure. */
-export function zoneChargeText(z: ZoneRule): string {
-  if (z.chargePence === 0) return "Free delivery";
-  if (z.chargePence === null) return "Small delivery charge — confirmed when we call";
-  return `${formatPence(z.chargePence)} delivery`;
+export function zoneChargeText(z: Pick<ZoneRule, "chargePence">): string {
+  if (z.chargePence === 0) return "Included in the price";
+  if (z.chargePence === null) return "We'll confirm the cost with you";
+  return formatPence(z.chargePence);
 }
 
-export function DeliveryCards({ zones }: { zones: ZoneRule[] }) {
-  const enabled = zones.filter((z) => z.enabled);
+export function DeliveryTable({ zones }: { zones: ZoneRule[] }) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
-      {enabled.map((z) => {
-        const free = z.chargePence === 0;
-        return (
-          <li key={z.id} className={`rounded-xl p-6 ring-1 ${free ? "bg-ember-700 ring-ember-800 text-white" : "bg-cream-50 ring-ink/10"}`}>
-            <TruckIcon className={`h-7 w-7 ${free ? "text-ember-200" : "text-ember-700"}`} />
-            <h3 className="label mt-3 text-2xl font-semibold">{z.name}</h3>
-            <p className={`mt-1 text-lg font-semibold ${free ? "text-white" : "text-ink"}`}>{zoneChargeText(z)}</p>
-            {z.description && <p className={`mt-2 ${free ? "text-ember-200" : "text-ink-soft"}`}>{z.description}</p>}
-          </li>
-        );
-      })}
-    </ul>
+    <dl className="divide-line border-line divide-y border-y">
+      {zones
+        .filter((z) => z.enabled)
+        .map((z) => (
+          <div key={z.id} className="grid gap-x-6 py-4 sm:grid-cols-[1fr_1.4fr]">
+            <dt className="font-display text-xl font-bold">{z.name}</dt>
+            <dd>
+              <strong>{zoneChargeText(z)}</strong>
+              {z.description && <span className="block">{z.description}</span>}
+            </dd>
+          </div>
+        ))}
+    </dl>
   );
 }
 
-export function HonestyStandSection({ settings, headingLevel = 2 }: { settings: PublicSettings; headingLevel?: 2 | 3 }) {
-  const H = headingLevel === 2 ? "h2" : "h3";
+export function HonestyStand({ settings }: { settings: PublicSettings }) {
   return (
-    <section aria-labelledby="stand-heading" className="bg-cream-200/60">
-      <div className="container-site grid items-center gap-10 py-16 md:grid-cols-2 md:py-24">
-        <figure className="relative">
-          <div className="shadow-card ring-ink/10 relative overflow-hidden rounded-xl ring-1">
-            <Image
-              src={standPhoto}
-              alt="The Timber & Flame honesty stand: a slatted timber shelter stacked with red net bags of firewood, with a price board and cash box"
-              sizes="(min-width: 768px) 50vw, 100vw"
-              className="h-auto w-full"
-              placeholder="blur"
-            />
-          </div>
-          <figcaption className="text-ink-soft mt-3 text-sm">Our honesty stand in {`Crieff`}.</figcaption>
-          <Image
-            src={priceBoard}
-            alt="Price board on the stand: seasoned firewood £10, kindling £3, road salt £4 per bag"
-            className="ring-cream-50 absolute -right-3 -bottom-6 hidden w-32 rotate-3 rounded-md shadow-xl ring-4 sm:block lg:w-40"
-            sizes="160px"
-          />
-        </figure>
+    <section aria-labelledby="stand-heading" className="bg-white">
+      <div className="container-site grid items-center gap-8 py-14 md:grid-cols-2 md:gap-14 md:py-20">
+        <Image
+          src={standPhoto}
+          alt="Our honesty stand: a grey slatted wooden shelter with red net bags of logs inside, blue bags of salt on a shelf and a red cash box on the post"
+          sizes="(min-width: 768px) 560px, 100vw"
+          className="aspect-square w-full rounded-md object-cover object-top md:aspect-[4/5]"
+          placeholder="blur"
+        />
         <div>
-          <Eyebrow>Self-serve in Crieff</Eyebrow>
-          <H id="stand-heading" className="mt-3 text-4xl font-bold md:text-5xl">
-            Visit our honesty stand
-          </H>
-          <p className="text-ink-soft mt-5 text-lg">
-            Prefer to pick up a bag yourself? Our honesty stand is stocked with bagged firewood, kindling and road salt. Take what you need
-            and pay at the stand — it&apos;s as simple as that.
+          <h2 id="stand-heading" className="text-3xl md:text-4xl">
+            Only need a bag? Stop at our honesty stand
+          </h2>
+          <p className="mt-4">
+            It&apos;s stocked with net bags of firewood, kindling and road salt. Take what you need, then leave cash in the box, pay by bank
+            transfer or scan the code on the stand.
           </p>
-          <ul className="mt-6 space-y-3">
-            <li className="flex gap-3">
-              <HandshakeIcon className="text-ember-700 mt-0.5 h-6 w-6 shrink-0" />
-              <span>
-                <strong>Paying at the stand:</strong> cash in the box, bank transfer, or scan the code on the stand to pay.
-              </span>
-            </li>
-            <li className="flex gap-3">
-              <PinIcon className="text-ember-700 mt-0.5 h-6 w-6 shrink-0" />
-              <span>
-                {settings.standLocation ? (
-                  <>
-                    <strong>Where:</strong> {settings.standLocation}
-                  </>
-                ) : (
-                  <>
-                    <strong>Where:</strong> in Crieff — give us a call and we&apos;ll point you to it.
-                  </>
-                )}
-              </span>
-            </li>
-          </ul>
-          <p className="text-ink-soft mt-6 text-sm">
-            Stand payments are separate from online orders. Ordering for delivery? Use the online shop.
+          <p className="mt-4">
+            {settings.standLocation ? (
+              <>
+                <strong>Where to find it:</strong> {settings.standLocation}
+              </>
+            ) : (
+              <>
+                <strong>Where to find it:</strong> it&apos;s in Crieff. Call and we&apos;ll point you to it.
+              </>
+            )}
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/shop" className="btn btn-primary">
-              Order for delivery
-            </Link>
-            <a href={`tel:${settings.phoneE164}`} className="btn btn-outline">
-              <PhoneIcon className="h-5 w-5" /> {settings.phoneDisplay}
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function FinalCta({ phoneDisplay, phoneE164 }: { phoneDisplay: string; phoneE164: string }) {
-  return (
-    <section aria-labelledby="cta-heading" className="woodgrain text-cream-100">
-      <div className="container-site py-16 text-center md:py-20">
-        <p className="label text-ember-200">Keep warm this season</p>
-        <h2 id="cta-heading" className="mx-auto mt-3 max-w-2xl text-4xl font-bold md:text-5xl">
-          Order your firewood
-        </h2>
-        <p className="text-cream-200/85 mx-auto mt-4 max-w-xl text-lg">
-          Pick your bags, tell us where to bring them, done. Free delivery anywhere in Crieff.
-        </p>
-        <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-          <Link href="/shop" className="btn btn-primary px-8">
-            Order now
-          </Link>
-          <a href={`tel:${phoneE164}`} className="btn btn-outline-light px-8">
-            <PhoneIcon className="h-5 w-5" /> Call {phoneDisplay}
+          <p className="mt-4">
+            Prices at the stand are on the board there. Prices on this website include delivery in Crieff, so they can be different.
+          </p>
+          <a href={`tel:${settings.phoneE164}`} className="btn btn-outline mt-6">
+            <PhoneIcon className="h-5 w-5" /> Call {settings.phoneDisplay}
           </a>
         </div>
       </div>

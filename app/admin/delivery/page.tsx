@@ -27,7 +27,7 @@ export default async function AdminDeliveryPage() {
 
       <div className="mt-6 space-y-6">
         {zones.map((z) => (
-          <section key={z.id} className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-5 ring-1">
+          <section key={z.id} className="sheet p-5">
             <ActionForm action={updateZoneAction} submitLabel={`Save ${z.name}`}>
               <input type="hidden" name="id" value={z.id} />
               <div className="grid gap-4 sm:grid-cols-2">
@@ -69,8 +69,8 @@ export default async function AdminDeliveryPage() {
                   <input id={`zd-${z.id}`} name="description" defaultValue={z.description ?? ""} className="field" />
                 </div>
               </div>
-              <label className="mt-4 flex items-center gap-3 font-semibold">
-                <input type="checkbox" name="enabled" defaultChecked={z.enabled} className="accent-ember-700 h-5 w-5" />
+              <label className="mt-4 flex items-center gap-3 font-bold">
+                <input type="checkbox" name="enabled" defaultChecked={z.enabled} className="accent-net-600 h-5 w-5" />
                 We deliver to this zone
               </label>
             </ActionForm>

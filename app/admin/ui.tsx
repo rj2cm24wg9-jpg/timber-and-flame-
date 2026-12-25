@@ -37,10 +37,10 @@ export function ActionForm({
     <form onSubmit={onSubmit} className={className}>
       {children}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <button type="submit" className="btn btn-primary min-h-11" disabled={pending}>
+        <button type="submit" className="btn btn-primary" disabled={pending}>
           {pending ? "Saving…" : submitLabel}
         </button>
-        <p aria-live="polite" className={`text-sm font-semibold ${state.error ? "text-ember-700" : "text-moss"}`}>
+        <p aria-live="polite" className={`text-base font-bold ${state.error ? "text-net-700" : "text-twine"}`}>
           {state.error ?? state.message ?? ""}
         </p>
       </div>

@@ -20,12 +20,12 @@ const NAV = [
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const session = await verifySession((await cookies()).get(SESSION_COOKIE)?.value);
   return (
-    <div className="bg-cream-100 min-h-dvh">
-      <header className="bg-char-900 text-cream-100">
+    <div className="bg-page min-h-dvh">
+      <header className="bg-paint-900 text-white">
         <div className="container-site flex flex-wrap items-center gap-4 py-3">
           <Link href="/admin" className="flex items-center gap-3">
-            <Logo tone="light" className="h-10 w-auto" sizes="90px" />
-            <span className="label text-cream-200/70 text-sm">Admin</span>
+            <Logo tone="light" className="h-14 w-auto" />
+            <span className="text-base font-bold text-white">Admin</span>
           </Link>
           {session && (
             <>
@@ -35,7 +35,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
                     <li key={n.href}>
                       <Link
                         href={n.href}
-                        className="label text-cream-200 block rounded px-3 py-2 text-sm whitespace-nowrap hover:bg-white/10 hover:text-white"
+                        className="block rounded px-3 py-2 text-base font-bold whitespace-nowrap text-white hover:bg-white/10 hover:text-white"
                       >
                         {n.label}
                       </Link>
@@ -43,8 +43,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
                   ))}
                 </ul>
               </nav>
-              <div className="ml-auto flex items-center gap-3 text-sm">
-                <Link href="/" className="text-cream-200 underline-offset-4 hover:underline">
+              <div className="ml-auto flex items-center gap-3 text-base">
+                <Link href="/" className="text-white underline-offset-4 hover:underline">
                   View site
                 </Link>
                 <form action={logoutAction}>

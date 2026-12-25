@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Eyebrow } from "@/components/sections";
-import { PhoneIcon, PinIcon } from "@/components/icons";
+import { PageHeader } from "@/components/sections";
+import { PhoneIcon } from "@/components/icons";
 import { getSettings } from "@/lib/catalog";
 import { BRAND } from "@/config/business";
 
@@ -10,8 +10,8 @@ export const revalidate = 3600;
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
   return {
-    title: "Contact — Order Firewood in Crieff",
-    description: `Call Timber & Flame Firewood on ${s.phoneDisplay} to order firewood, kindling or road salt in Crieff, Perthshire — or order online.`,
+    title: "Contact us",
+    description: `Call Timber & Flame Firewood on ${s.phoneDisplay} to order logs, kindling or road salt in Crieff, Perthshire, or order online.`,
     alternates: { canonical: "/contact" },
     openGraph: { url: "/contact" },
   };
@@ -19,60 +19,54 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ContactPage() {
   const s = await getSettings();
+  const rows = [
+    s.contactEmail && {
+      label: "Email",
+      value: (
+        <a href={`mailto:${s.contactEmail}`} className="link break-words">
+          {s.contactEmail}
+        </a>
+      ),
+    },
+    s.openingHours && { label: "Opening hours", value: <span className="whitespace-pre-line">{s.openingHours}</span> },
+    { label: "Based in", value: `${s.addressLine ? `${s.addressLine}, ` : ""}${BRAND.town}, ${BRAND.region}` },
+    { label: "Honesty stand", value: s.standLocation ?? "In Crieff. Call and we'll point you to it." },
+  ].filter((r) => !!r);
+
   return (
     <>
-      <section className="slats text-cream-100">
-        <div className="container-site py-10 md:py-14">
-          <Eyebrow tone="light">Contact</Eyebrow>
-          <h1 className="mt-2 text-4xl font-bold md:text-5xl">Get in touch</h1>
-          <p className="text-cream-200/85 mt-3 max-w-xl text-lg">The quickest way to reach us is by phone.</p>
-        </div>
-      </section>
-
-      <section className="container-site grid gap-8 py-12 md:grid-cols-2 md:py-16">
-        <div className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-6 ring-1 md:p-8">
-          <h2 className="text-2xl font-bold">{BRAND.name}</h2>
-          <p className="text-ink-soft mt-2 flex items-center gap-2">
-            <PinIcon className="text-ember-700 h-5 w-5" />
-            {s.addressLine ? `${s.addressLine}, ` : ""}
-            {BRAND.town}, {BRAND.region}
-          </p>
-
-          <p className="label text-ink-soft mt-8 text-sm">Phone</p>
-          <a href={`tel:${s.phoneE164}`} className="label text-ink hover:text-ember-700 mt-1 block text-4xl font-semibold">
+      <PageHeader title="Get in touch">
+        <p>Calling is quickest. If we miss you, leave your name and number.</p>
+      </PageHeader>
+      <div className="container-site grid gap-10 py-12 md:grid-cols-[1.2fr_1fr] md:gap-14 md:py-16">
+        <div>
+          <a href={`tel:${s.phoneE164}`} className="price block text-[2.5rem] hover:underline sm:text-6xl">
             {s.phoneDisplay}
           </a>
-          <a href={`tel:${s.phoneE164}`} className="btn btn-primary mt-5 w-full text-lg">
-            <PhoneIcon className="h-5 w-5" /> Call now
+          <a href={`tel:${s.phoneE164}`} className="btn btn-primary mt-6">
+            <PhoneIcon className="h-5 w-5" /> Call us
           </a>
-
-          {s.contactEmail && (
-            <>
-              <p className="label text-ink-soft mt-8 text-sm">Email</p>
-              <a href={`mailto:${s.contactEmail}`} className="text-ember-700 mt-1 block text-lg font-semibold underline">
-                {s.contactEmail}
-              </a>
-            </>
-          )}
-          {s.openingHours && (
-            <>
-              <p className="label text-ink-soft mt-8 text-sm">Availability</p>
-              <p className="mt-1 whitespace-pre-line">{s.openingHours}</p>
-            </>
-          )}
+          <dl className="divide-line border-line mt-10 divide-y border-y">
+            {rows.map((r) => (
+              <div key={r.label} className="grid gap-x-6 py-4 sm:grid-cols-[10rem_1fr]">
+                <dt className="font-bold">{r.label}</dt>
+                <dd className="min-w-0">{r.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-
-        <div className="woodgrain text-cream-100 flex flex-col justify-center rounded-xl p-6 md:p-8">
-          <h2 className="text-3xl font-bold">Ready to order?</h2>
-          <p className="text-cream-200/85 mt-3 text-lg">
-            Order online in a couple of minutes — you&apos;ll see your total, including delivery, before you place the order.
+        <div className="sheet self-start p-6 md:p-8">
+          <h2 className="text-2xl">Want to place an order?</h2>
+          <p className="mt-3">
+            It&apos;s quickest online. You&apos;ll see the price before you order, and we&apos;ll contact you to arrange delivery.
           </p>
-          <Link href="/shop" className="btn btn-light mt-6 self-start px-8">
-            Order online
+          <Link href="/shop" className="btn btn-outline mt-6">
+            Shop firewood
           </Link>
-          <p className="text-cream-200/75 mt-6">Free delivery anywhere in Crieff. Surrounding areas available.</p>
+          <h2 className="mt-9 text-2xl">Already ordered?</h2>
+          <p className="mt-3">Have your order number to hand when you call. It starts with TF.</p>
         </div>
-      </section>
+      </div>
     </>
   );
 }

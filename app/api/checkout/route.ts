@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { checkoutSchema, fieldErrors } from "@/lib/validation";
-import { CheckoutError, createOrder, notifyOrderPlaced } from "@/lib/orders";
+import { CheckoutError, createOrder, notifyOrderPlaced, previewOrder } from "@/lib/orders";
+import { isPreview } from "@/lib/preview";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { db, schema } from "@/lib/db";
@@ -9,6 +10,11 @@ import { siteUrl } from "@/lib/site";
 import { BRAND } from "@/config/business";
 
 export const runtime = "nodejs";
+
+/** False for another site, and for the literal "null" origin that sandboxed pages send. */
+function sameHost(origin: string, host: string | null): boolean {
+  return URL.canParse(origin) && new URL(origin).host === host;
+}
 
 /**
  * POST /api/checkout
@@ -23,7 +29,7 @@ export async function POST(req: Request) {
 
   // Same-origin check (defence in depth against cross-site form posts).
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== req.headers.get("host")) {
+  if (origin && !sameHost(origin, req.headers.get("host"))) {
     return NextResponse.json({ error: "Bad origin" }, { status: 403 });
   }
 
@@ -42,6 +48,9 @@ export async function POST(req: Request) {
   const stripeAvailable = isStripeConfigured();
 
   try {
+    // Previews share the live database: price it like a real order, but save and send nothing.
+    if (isPreview()) return NextResponse.json({ redirectUrl: "/order/preview", preview: await previewOrder(parsed.data) });
+
     const order = await createOrder(parsed.data, { stripeAvailable });
 
     if (order.paymentMethod === "PAY_LATER") {

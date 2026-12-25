@@ -12,12 +12,12 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Orders" };
 
 const STATUS_STYLE: Record<OrderStatus, string> = {
-  PENDING: "bg-amber/20 text-ink",
-  PAID: "bg-moss/20 text-moss",
-  PREPARING: "bg-sky/15 text-sky",
-  OUT_FOR_DELIVERY: "bg-sky/25 text-sky",
+  PENDING: "bg-pine-100 text-ink",
+  PAID: "bg-twine-100 text-twine",
+  PREPARING: "bg-salt/15 text-ink",
+  OUT_FOR_DELIVERY: "bg-salt/25 text-ink",
   COMPLETED: "bg-ink/10 text-ink-soft",
-  CANCELLED: "bg-ember-700/10 text-ember-700",
+  CANCELLED: "bg-net-100 text-net-700",
 };
 
 export default async function OrdersPage(props: PageProps<"/admin">) {
@@ -48,7 +48,7 @@ export default async function OrdersPage(props: PageProps<"/admin">) {
   return (
     <div>
       {!isStripeConfigured() && (
-        <p className="bg-amber/15 mb-6 rounded-lg p-4 text-sm">
+        <p className="bg-pine-100 mb-6 rounded-lg p-4 text-base">
           <strong>Card payments are off</strong> — customers can only “order now, pay later”. Add your Stripe keys to switch on card
           payments (see README).
         </p>
@@ -68,11 +68,11 @@ export default async function OrdersPage(props: PageProps<"/admin">) {
       </div>
 
       {rows.length === 0 ? (
-        <p className="bg-cream-50 mt-8 rounded-lg p-6">No orders yet.</p>
+        <p className="mt-8 rounded-lg bg-white p-6">No orders yet.</p>
       ) : (
-        <div className="bg-cream-50 shadow-card ring-ink/5 mt-6 overflow-x-auto rounded-xl ring-1">
-          <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="label bg-char-900 text-cream-200 text-xs">
+        <div className="sheet mt-6 overflow-x-auto">
+          <table className="w-full min-w-[720px] text-left text-base">
+            <thead className="bg-paint-900 text-base font-bold text-white">
               <tr>
                 <th className="px-4 py-3">Order</th>
                 <th className="px-4 py-3">Placed</th>
@@ -83,31 +83,31 @@ export default async function OrdersPage(props: PageProps<"/admin">) {
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-ink/10 divide-y">
+            <tbody className="divide-line divide-y">
               {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-white">
+                <tr key={r.id} className="hover:bg-page">
                   <td className="px-4 py-3">
-                    <Link href={`/admin/orders/${r.id}`} className="text-ember-700 font-semibold underline underline-offset-2">
+                    <Link href={`/admin/orders/${r.id}`} className="text-net-700 font-bold underline underline-offset-2">
                       {r.orderNumber}
                     </Link>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">{fmtDate(r.createdAt)}</td>
                   <td className="px-4 py-3">
-                    <div className="font-semibold">{r.customerName}</div>
+                    <div className="font-bold">{r.customerName}</div>
                     <div className="text-ink-soft">
                       {r.fulfilment === "DELIVERY" ? `${r.town ?? ""} ${r.postcode ?? ""}` : "Collection"}
                     </div>
                   </td>
                   <td className="px-4 py-3">{r.items.map((i) => `${i.quantity}× ${i.productName}`).join(", ")}</td>
-                  <td className="px-4 py-3 text-right font-semibold whitespace-nowrap">
+                  <td className="px-4 py-3 text-right font-bold whitespace-nowrap">
                     {formatPence(r.totalPence)}
                     {r.fulfilment === "DELIVERY" && r.deliveryChargePence === null && (
-                      <div className="text-ember-700 text-xs font-normal">+ delivery TBC</div>
+                      <div className="text-net-700 text-base font-normal">+ delivery TBC</div>
                     )}
                   </td>
                   <td className="px-4 py-3">{PAYMENT_LABELS[r.paymentStatus]}</td>
                   <td className="px-4 py-3">
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${STATUS_STYLE[r.status]}`}>
+                    <span className={`rounded-full px-2.5 py-1 text-base font-bold whitespace-nowrap ${STATUS_STYLE[r.status]}`}>
                       {STATUS_LABELS[r.status]}
                     </span>
                   </td>
@@ -123,9 +123,9 @@ export default async function OrdersPage(props: PageProps<"/admin">) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-5 ring-1">
-      <p className="label text-ink-soft text-xs">{label}</p>
-      <p className="label mt-1 text-3xl font-semibold">{value}</p>
+    <div className="sheet p-5">
+      <p className="text-ink-soft text-base font-bold">{label}</p>
+      <p className="mt-1 text-3xl font-bold">{value}</p>
     </div>
   );
 }
@@ -135,7 +135,7 @@ function FilterLink({ href, active, label }: { href: string; active: boolean; la
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`rounded-full px-3 py-1.5 text-sm font-semibold ${active ? "bg-ink text-cream-50" : "bg-cream-50 ring-ink/10 ring-1 hover:bg-white"}`}
+      className={`rounded-full px-3 py-1.5 text-base font-bold ${active ? "bg-ink text-white" : "border-line hover:bg-page border bg-white"}`}
     >
       {label}
     </Link>

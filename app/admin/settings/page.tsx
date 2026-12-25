@@ -28,7 +28,7 @@ export default async function AdminSettingsPage() {
       ) : (
         <input id={name} name={name} defaultValue={(s[name] as string | null) ?? ""} className="field" />
       )}
-      {hint && <p className="text-ink-soft mt-1 text-sm">{hint}</p>}
+      {hint && <p className="text-ink-soft mt-1 text-base">{hint}</p>}
     </div>
   );
 
@@ -37,9 +37,9 @@ export default async function AdminSettingsPage() {
       <h1 className="text-3xl font-bold">Business settings</h1>
       <p className="text-ink-soft mt-2">Leave anything you don&apos;t want shown blank — blank fields are simply hidden on the website.</p>
 
-      <section className="bg-cream-50 shadow-card ring-ink/5 mt-6 rounded-xl p-5 ring-1">
+      <section className="sheet mt-6 p-5">
         <ActionForm action={updateSettingsAction} submitLabel="Save settings">
-          <h2 className="label text-lg font-semibold">Contact</h2>
+          <h2 className="text-lg font-bold">Contact</h2>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             {text("phoneDisplay", "Phone (as shown)", "e.g. 07535 759768")}
             {text("phoneE164", "Phone (international)", "e.g. +447535759768 — used for tap-to-call")}
@@ -50,18 +50,18 @@ export default async function AdminSettingsPage() {
             {text("announcement", "Site banner", "Optional message across the top of every page.", true)}
           </div>
 
-          <h2 className="label mt-8 text-lg font-semibold">Ordering</h2>
+          <h2 className="mt-8 text-lg font-bold">Ordering</h2>
           <div className="mt-3 space-y-3">
             <label className="flex items-start gap-3">
-              <input type="checkbox" name="payLaterEnabled" defaultChecked={s.payLaterEnabled} className="accent-ember-700 mt-1 h-5 w-5" />
+              <input type="checkbox" name="payLaterEnabled" defaultChecked={s.payLaterEnabled} className="accent-net-600 mt-1 h-5 w-5" />
               <span>
                 <strong>Allow “order now, pay later”</strong>
-                <span className="text-ink-soft block text-sm">
+                <span className="text-ink-soft block text-base">
                   Customers place the order and you arrange payment when you contact them.
                 </span>
               </span>
             </label>
-            <p className="bg-cream-200/60 rounded-lg p-3 text-sm">
+            <p className="bg-pine-100 rounded-lg p-3 text-base">
               Card payments: <strong>{isStripeConfigured() ? "ON (Stripe connected)" : "OFF — add Stripe keys to enable"}</strong>
             </p>
             <label className="flex items-start gap-3">
@@ -69,11 +69,11 @@ export default async function AdminSettingsPage() {
                 type="checkbox"
                 name="collectionEnabled"
                 defaultChecked={s.collectionEnabled}
-                className="accent-ember-700 mt-1 h-5 w-5"
+                className="accent-net-600 mt-1 h-5 w-5"
               />
               <span>
                 <strong>Offer collection</strong>
-                <span className="text-ink-soft block text-sm">Lets customers choose to collect instead of delivery.</span>
+                <span className="text-ink-soft block text-base">Lets customers choose to collect instead of delivery.</span>
               </span>
             </label>
             <div className="grid sm:grid-cols-2">

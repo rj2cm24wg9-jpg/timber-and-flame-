@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrderWithItems } from "@/lib/orders";
 import { getSettings } from "@/lib/catalog";
-import { formatPence } from "@/lib/money";
-import { CheckIcon, PhoneIcon } from "@/components/icons";
 import { ClearBasket } from "@/components/cart/clear-basket";
+import { OrderConfirmation } from "@/components/order-confirmation";
 
 export const dynamic = "force-dynamic";
 
@@ -25,180 +23,15 @@ export default async function OrderPage(props: PageProps<"/order/[token]">) {
 
   const card = order.paymentMethod === "CARD";
   const paid = order.paymentStatus === "PAID";
-  const awaiting = card && order.paymentStatus === "AWAITING_PAYMENT";
   const failed = card && (order.paymentStatus === "FAILED" || order.paymentStatus === "EXPIRED");
-  const fromStripe = sp.from === "stripe";
-
-  const deliveryLine =
-    order.fulfilment === "COLLECTION"
-      ? "Collection"
-      : order.deliveryChargePence === null
-        ? "To be confirmed"
-        : order.deliveryChargePence === 0
-          ? "FREE"
-          : formatPence(order.deliveryChargePence);
 
   return (
-    <div className="container-site max-w-3xl py-10 md:py-16">
-      {/* Only clear the basket once the order is actually placed/paid. */}
-      {(!card || paid || fromStripe) && !failed && <ClearBasket />}
-      {awaiting && (
-        // Stripe's webhook normally lands within seconds; refresh until it does.
-        <meta httpEquiv="refresh" content="4" />
-      )}
-
-      <div className="text-center">
-        {failed ? (
-          <>
-            <h1 className="text-4xl font-bold">Payment not completed</h1>
-            <p className="text-ink-soft mt-3 text-lg">
-              Your card wasn&apos;t charged for order <strong>{order.orderNumber}</strong>. You can{" "}
-              <Link href="/basket" className="text-ember-700 font-semibold underline">
-                try again
-              </Link>{" "}
-              or call us on {settings.phoneDisplay}.
-            </p>
-          </>
-        ) : awaiting ? (
-          <>
-            <h1 className="text-4xl font-bold">Confirming your payment…</h1>
-            <p className="text-ink-soft mt-3 text-lg" role="status">
-              This usually takes a few seconds. This page will update automatically.
-            </p>
-          </>
-        ) : (
-          <>
-            <span className="bg-moss mx-auto grid h-16 w-16 place-items-center rounded-full text-white">
-              <CheckIcon className="h-9 w-9" />
-            </span>
-            <h1 className="label mt-5 text-4xl font-semibold tracking-wide md:text-5xl">Thank you for your order</h1>
-            <p className="text-ink-soft mt-3 text-lg">
-              {paid ? "Your payment has been received." : "Your order has been placed — no payment has been taken yet."}
-            </p>
-          </>
-        )}
-      </div>
-
-      <section aria-labelledby="h-order" className="bg-cream-50 shadow-card ring-ink/5 mt-10 overflow-hidden rounded-xl ring-1">
-        <div className="bg-char-900 text-cream-100 flex flex-wrap items-baseline justify-between gap-2 px-5 py-4 md:px-6">
-          <h2 id="h-order" className="label text-lg">
-            Order number
-          </h2>
-          <p className="label text-2xl font-semibold tracking-widest">{order.orderNumber}</p>
-        </div>
-        <div className="p-5 md:p-6">
-          <table className="w-full text-left">
-            <caption className="sr-only">Items ordered</caption>
-            <thead className="label text-ink-soft text-sm">
-              <tr>
-                <th scope="col" className="pb-2 font-medium">
-                  Item
-                </th>
-                <th scope="col" className="pb-2 text-center font-medium">
-                  Qty
-                </th>
-                <th scope="col" className="pb-2 text-right font-medium">
-                  Price
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-ink/10 divide-y">
-              {order.items.map((i) => (
-                <tr key={i.id}>
-                  <td className="py-2">{i.productName}</td>
-                  <td className="py-2 text-center">{i.quantity}</td>
-                  <td className="py-2 text-right">{formatPence(i.lineTotalPence)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-ink/10 border-t">
-                <th scope="row" colSpan={2} className="pt-3 font-normal">
-                  Subtotal
-                </th>
-                <td className="pt-3 text-right">{formatPence(order.subtotalPence)}</td>
-              </tr>
-              <tr>
-                <th scope="row" colSpan={2} className="font-normal">
-                  {order.fulfilment === "COLLECTION" ? "Collection" : `Delivery (${order.deliveryZoneName})`}
-                </th>
-                <td className="text-right">{deliveryLine}</td>
-              </tr>
-              <tr>
-                <th scope="row" colSpan={2} className="label pt-2 text-lg">
-                  Total
-                </th>
-                <td className="label pt-2 text-right text-2xl font-semibold">
-                  {formatPence(order.totalPence)}
-                  {order.fulfilment === "DELIVERY" && order.deliveryChargePence === null && (
-                    <span className="text-ink-soft block text-sm font-normal">+ delivery</span>
-                  )}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-
-          <div className="border-ink/10 mt-6 grid gap-6 border-t pt-6 sm:grid-cols-2">
-            <div>
-              <h3 className="label text-ink-soft text-sm">{order.fulfilment === "COLLECTION" ? "Collection" : "Delivery address"}</h3>
-              {order.fulfilment === "DELIVERY" ? (
-                <address className="mt-1 not-italic">
-                  {order.customerName}
-                  <br />
-                  {order.addressLine1}
-                  {order.addressLine2 && (
-                    <>
-                      <br />
-                      {order.addressLine2}
-                    </>
-                  )}
-                  <br />
-                  {order.town}
-                  <br />
-                  {order.postcode}
-                </address>
-              ) : (
-                <p className="mt-1">{settings.collectionInstructions ?? "We'll confirm collection details with you."}</p>
-              )}
-            </div>
-            <div>
-              <h3 className="label text-ink-soft text-sm">Payment</h3>
-              <p className="mt-1">
-                {paid ? "Paid by card" : card ? "Card — awaiting confirmation" : "Pay later — we'll confirm how when we contact you"}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {!failed && (
-        <section aria-labelledby="h-next" className="bg-cream-200/60 mt-8 rounded-xl p-5 md:p-6">
-          <h2 id="h-next" className="label text-lg font-semibold">
-            What happens next
-          </h2>
-          <p className="mt-2 text-lg">
-            Timber &amp; Flame will contact you on <strong>{order.phone}</strong>
-            {order.fulfilment === "DELIVERY" ? " to arrange your delivery" : " to confirm your collection"}
-            {order.deliveryChargePence === null && order.fulfilment === "DELIVERY" ? " and confirm the delivery charge" : ""}
-            {!paid ? " and payment" : ""}.
-          </p>
-          <p className="text-ink-soft mt-2">
-            Please keep your order number handy. Questions? Call{" "}
-            <a href={`tel:${settings.phoneE164}`} className="text-ember-700 font-semibold underline">
-              {settings.phoneDisplay}
-            </a>
-            .
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <a href={`tel:${settings.phoneE164}`} className="btn btn-outline">
-              <PhoneIcon className="h-5 w-5" /> Call us
-            </a>
-            <Link href="/" className="btn btn-primary">
-              Back to home
-            </Link>
-          </div>
-        </section>
-      )}
-    </div>
+    <>
+      {/* Card orders empty the basket here, once the payment has actually been made. */}
+      {card && (paid || sp.from === "stripe") && !failed && <ClearBasket />}
+      {/* Stripe's webhook normally lands within seconds; refresh until it does. */}
+      {card && order.paymentStatus === "AWAITING_PAYMENT" && <meta httpEquiv="refresh" content="4" />}
+      <OrderConfirmation order={order} settings={settings} />
+    </>
   );
 }

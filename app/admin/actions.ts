@@ -10,8 +10,12 @@ import { checkCredentials, endSession, isAdminConfigured, requireAdmin, startSes
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { parsePoundsToPence } from "@/lib/money";
 import { CACHE_TAGS } from "@/lib/catalog";
+import { isPreview } from "@/lib/preview";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string };
+
+/** Previews share the live database, so nothing can be changed from one. */
+const READ_ONLY: ActionState = { error: "This is a preview, so changes are switched off. Use the live site to edit." };
 
 /* ───────────── Auth ───────────── */
 
@@ -42,6 +46,7 @@ const PAYMENT = z.enum(schema.paymentStatus.enumValues);
 
 export async function updateOrderAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
+  if (isPreview()) return READ_ONLY;
   const parsed = z
     .object({
       id: z.uuid(),
@@ -92,6 +97,7 @@ export async function updateOrderAction(_prev: ActionState, form: FormData): Pro
 
 export async function updateProductAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
+  if (isPreview()) return READ_ONLY;
   const parsed = z
     .object({
       id: z.string().min(1).max(64),
@@ -136,6 +142,7 @@ export async function updateProductAction(_prev: ActionState, form: FormData): P
 
 export async function updateZoneAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
+  if (isPreview()) return READ_ONLY;
   const id = String(form.get("id") ?? "");
   const name = String(form.get("name") ?? "").trim();
   const description = String(form.get("description") ?? "").trim();
@@ -170,6 +177,7 @@ export async function updateZoneAction(_prev: ActionState, form: FormData): Prom
 
 export async function updateSettingsAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
+  if (isPreview()) return READ_ONLY;
   const opt = (max: number) =>
     z
       .string()

@@ -6,7 +6,7 @@ import { isStripeConfigured } from "@/lib/stripe";
 export const dynamic = "force-dynamic"; // always fresh prices + payment availability
 
 export const metadata: Metadata = {
-  title: "Your Basket & Checkout",
+  title: "Your basket",
   robots: { index: false, follow: true },
   alternates: { canonical: "/basket" },
 };

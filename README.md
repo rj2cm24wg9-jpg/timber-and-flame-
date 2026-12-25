@@ -60,17 +60,26 @@ npm run dev                   # http://localhost:3000
 - Security headers + CSP in `next.config.ts`.
 - The in-memory rate limiter is per server instance; for stronger protection swap `lib/rate-limit.ts` for Upstash Redis.
 
+## Preview deployments
+
+Vercel previews use the live database, so `lib/preview.ts` makes them safe to click around: when `VERCEL_ENV` is `preview`, checkout prices the order as normal but saves nothing and sends nothing (it shows a sample confirmation at `/order/preview`), card payments are off, and admin changes are refused. To try preview mode locally, run `VERCEL_ENV=preview npm run dev`.
+
+## Sold out and product names
+
+- Sold-out products are listed in `SOLD_OUT_PRODUCT_IDS` in `config/catalog.ts` and need a deploy to change.
+- The shop groups softwood and hardwood by reading product names such as "Fully Seasoned Pickup Load — Softwood" (`lib/products.ts`). A product with any other name is shown on its own.
+
 ## Scripts
 
-`dev` · `build` · `start` · `lint` · `typecheck` · `db:generate` (after schema change) · `db:migrate` · `db:seed` (`-- --reset` to restore defaults) · `db:studio` · `admin:hash`
+`dev` · `build` · `start` · `lint` · `typecheck` · `test` · `format` · `db:generate` (after schema change) · `db:migrate` · `db:seed` (`-- --reset` to restore defaults) · `db:studio` · `admin:hash`
 
 ## Project structure
 
 ```
-app/(site)/        public pages: home, shop, delivery, about, contact, basket, order/[token]
+app/(site)/        public pages: home, shop, shop/[id], delivery, guide, about, contact, privacy, basket, order/[token]
 app/admin/         owner area (orders, products, delivery, settings, login)
 app/api/           checkout + Stripe webhook
-components/        UI (header, product cards, basket/checkout, sections)
+components/        UI (header, price board, product panels, basket/checkout, sections)
 config/            business defaults + seed catalogue
 db/                Drizzle schema, migrations, seed
 lib/               pricing/delivery logic, orders, auth, email, stripe, SEO

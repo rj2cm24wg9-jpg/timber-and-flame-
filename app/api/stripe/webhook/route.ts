@@ -59,7 +59,7 @@ export async function POST(req: Request) {
         .where(and(eq(schema.orders.id, orderId), ne(schema.orders.paymentStatus, "PAID")))
         .returning({ id: schema.orders.id });
       // A verified redelivery can recover a missing owner email without paying twice.
-      if (!await notifyOrderPlaced(orderId, updated.length > 0)) {
+      if (!(await notifyOrderPlaced(orderId, updated.length > 0))) {
         return NextResponse.json({ error: "Notification pending" }, { status: 503 });
       }
       break;

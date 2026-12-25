@@ -1,86 +1,85 @@
 @import "tailwindcss";
 
 /*
- * Timber & Flame design tokens — sampled from the logo, flyer and stand.
- *   ember   = logo flame burgundy
- *   ink     = logo lettering brown
- *   wood    = flyer timber background
- *   char    = stand paint / charcoal
- *   cream   = logo plaque
- *   moss/amber/sky = the three coloured stripes on the stand's price board
+ * Timber & Flame design tokens, sampled from the honesty stand itself.
+ *   paint  = the blue-grey paint on the stand's slats and posts
+ *   net    = the red net bags (the action colour)
+ *   flame  = the burgundy flame in the logo
+ *   ink    = the brown lettering in the logo
+ *   twine / amber / salt = the coloured stripes on the stand's price board
+ *   pine   = freshly split softwood
+ *   roof   = the corrugated roof sheet
  */
 @theme {
-  --color-char-950: #141211;
-  --color-char-900: #1c1a19;
-  --color-char-800: #2a2624;
-  --color-char-700: #3a3634;
-  --color-slate-stand: #3b3f45;
+  --color-paint-950: #20252b;
+  --color-paint-900: #2a3037;
+  --color-paint-800: #363d46;
+  --color-paint-700: #48515b;
+  --color-paint-500: #66707b;
+  --color-paint-200: #c9ced3;
+  --color-paint-100: #e2e6e8;
 
-  --color-wood-900: #2b1b14;
-  --color-wood-800: #3a2419;
-  --color-wood-600: #5e3c2b;
-  --color-wood-500: #774d37;
-  --color-wood-300: #b89a83;
+  --color-net-800: #8f1e10;
+  --color-net-700: #ab2816;
+  --color-net-600: #c8321f;
+  --color-net-100: #fbe5e0;
+  --color-flame: #8b0d17;
 
-  --color-ember-800: #5e141a;
-  --color-ember-700: #7e1e24;
-  --color-ember-600: #972530;
-  --color-ember-400: #c9454a;
-  --color-ember-200: #f0c2bd;
+  --color-ink: #2b1813;
+  --color-ink-soft: #5c4a43;
 
-  --color-ink: #2e1510;
-  --color-ink-soft: #5b4238;
+  --color-page: #f0f2f2;
+  --color-line: #d3d8da;
 
-  --color-cream-50: #fbf8f4;
-  --color-cream-100: #f4ede4;
-  --color-cream-200: #e9dfd3;
-  --color-cream-300: #d9c9bb;
+  --color-twine: #1f6843;
+  --color-twine-100: #dfeee5;
+  --color-amber: #cd6c1d;
+  --color-salt: #1a6d9e;
+  --color-pine-300: #ecc98f;
+  --color-pine-100: #f8ebd3;
+  --color-roof: #d6cbb0;
 
-  --color-moss: #3f6b3f;
-  --color-amber: #c8702a;
-  --color-sky: #3a6ea5;
-
-  --font-display: var(--font-slab), "Rockwell", "Roboto Slab", Georgia, serif;
-  --font-label: var(--font-oswald), "Arial Narrow", Impact, sans-serif;
-  --font-sans: var(--font-body), "Segoe UI", system-ui, sans-serif;
-
-  --shadow-card: 0 1px 0 rgb(46 21 16 / 0.06), 0 8px 24px -12px rgb(46 21 16 / 0.25);
+  --font-display: var(--font-besley), "Clarendon", "Rockwell", Georgia, serif;
+  --font-sans: var(--font-atkinson), "Segoe UI", system-ui, sans-serif;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
   }
   body {
-    background: var(--color-cream-100);
+    background: var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
+    font-size: 1.125rem;
+    line-height: 1.55;
   }
   h1,
   h2,
   h3 {
     font-family: var(--font-display);
-    line-height: 1.1;
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.012em;
     text-wrap: balance;
   }
-  p {
+  p,
+  li {
     text-wrap: pretty;
   }
+  button,
+  summary {
+    cursor: pointer;
+  }
+  /* Dark ring with a light halo, so focus shows on white, red and slate alike. */
   :focus-visible {
-    outline: 3px solid var(--color-amber);
+    outline: 3px solid var(--color-ink);
     outline-offset: 2px;
+    box-shadow: 0 0 0 7px var(--color-pine-300);
     border-radius: 4px;
   }
   @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
     *,
     *::before,
     *::after {
@@ -91,27 +90,32 @@
 }
 
 @layer components {
-  /* Label type — the condensed caps used on the flyer and price board. */
-  .label {
-    font-family: var(--font-label);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-weight: 500;
+  .container-site {
+    width: 100%;
+    max-width: 75rem;
+    margin-inline: auto;
+    padding-inline: 1.125rem;
+  }
+  @media (min-width: 640px) {
+    .container-site {
+      padding-inline: 2rem;
+    }
   }
 
-  /* The slatted timber of the stand, as a very quiet texture on dark panels. */
+  /* The stand's painted slats: wide boards with a dark gap between them. */
   .slats {
-    background-color: var(--color-char-900);
-    background-image:
-      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.028) 0 2px, transparent 2px 46px),
-      radial-gradient(120% 80% at 50% 0%, rgb(126 30 36 / 0.22), transparent 60%);
+    color: #fff;
+    background-color: var(--color-paint-800);
+    /* Headings sit on top of these, so the gaps are only a shade darker than the boards. */
+    background-image: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 84px, rgb(0 0 0 / 0.17) 84px 88px);
   }
-  /* Warm wood-grain panel, echoing the flyer background. */
-  .woodgrain {
-    background-color: var(--color-wood-800);
-    background-image:
-      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.1) 0 1px, transparent 1px 7px, rgb(255 255 255 / 0.025) 7px 8px, transparent 8px 19px),
-      linear-gradient(180deg, rgb(0 0 0 / 0.15), rgb(0 0 0 / 0.35));
+
+  /* The corrugated roof sheet that overhangs the stand. */
+  .roof-edge {
+    position: relative;
+    height: 18px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='18' viewBox='0 0 56 18'%3E%3Cpath d='M0 0h56v5c-9 0-10 11-28 11S9 5 0 5z' fill='%23d6cbb0'/%3E%3Cpath d='M0 5c9 0 10 11 28 11S47 5 56 5' fill='none' stroke='%238f8469' stroke-width='2'/%3E%3C/svg%3E")
+      repeat-x 50% 0;
   }
 
   .btn {
@@ -120,100 +124,109 @@
     justify-content: center;
     gap: 0.5rem;
     min-height: 3.25rem;
-    padding: 0 1.5rem;
-    border-radius: 0.5rem;
-    font-family: var(--font-label);
-    font-weight: 600;
-    font-size: 1.0625rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    padding: 0.5rem 1.375rem;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    text-align: center;
     transition:
-      background-color 0.15s,
-      color 0.15s,
-      border-color 0.15s,
-      transform 0.1s;
-    cursor: pointer;
-    user-select: none;
-  }
-  .btn:active {
-    transform: translateY(1px);
+      background-color 0.12s,
+      color 0.12s,
+      border-color 0.12s;
   }
   .btn:disabled {
-    opacity: 0.55;
     cursor: not-allowed;
-    transform: none;
+    background: var(--color-paint-100);
+    color: var(--color-ink-soft);
   }
   .btn-primary {
-    background: var(--color-ember-700);
+    background: var(--color-net-600);
     color: #fff;
   }
   .btn-primary:hover:not(:disabled) {
-    background: var(--color-ember-600);
+    background: var(--color-net-700);
   }
   .btn-light {
-    background: var(--color-cream-100);
+    background: #fff;
     color: var(--color-ink);
   }
   .btn-light:hover {
-    background: #fff;
-  }
-  .btn-outline-light {
-    border: 2px solid rgb(244 237 228 / 0.55);
-    color: var(--color-cream-100);
-  }
-  .btn-outline-light:hover {
-    border-color: var(--color-cream-100);
-    background: rgb(255 255 255 / 0.06);
+    background: var(--color-pine-100);
   }
   .btn-outline {
-    border: 2px solid var(--color-ink);
+    border-color: var(--color-ink);
     color: var(--color-ink);
   }
   .btn-outline:hover {
     background: var(--color-ink);
-    color: var(--color-cream-100);
+    color: #fff;
+  }
+  .btn-outline-light {
+    border-color: #fff;
+    color: #fff;
+  }
+  .btn-outline-light:hover {
+    background: #fff;
+    color: var(--color-ink);
+  }
+
+  .link {
+    color: var(--color-net-700);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .link:hover {
+    color: var(--color-net-800);
+    text-decoration-thickness: 2px;
+  }
+
+  .price {
+    font-family: var(--font-display);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: lining-nums;
+  }
+
+  /* A plain white sheet, like the printed board on the stand. */
+  .sheet {
+    background: #fff;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
   }
 
   .field-label {
     display: block;
-    font-weight: 600;
-    font-size: 0.95rem;
-    margin-bottom: 0.35rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
   }
   .field {
     width: 100%;
-    min-height: 3rem;
-    border: 1.5px solid var(--color-cream-300);
+    min-height: 3.25rem;
+    border: 2px solid var(--color-paint-500);
     background: #fff;
-    border-radius: 0.5rem;
+    border-radius: 6px;
     padding: 0.6rem 0.85rem;
-    font-size: 1rem; /* ≥16px stops iOS zooming */
+    font-size: 1.125rem;
     color: var(--color-ink);
   }
-  .field:focus {
-    outline: none;
-    border-color: var(--color-ember-700);
-    box-shadow: 0 0 0 3px rgb(126 30 36 / 0.18);
-  }
   .field[aria-invalid="true"] {
-    border-color: var(--color-ember-600);
+    border-color: var(--color-net-600);
   }
   .field-error {
-    color: var(--color-ember-700);
-    font-size: 0.9rem;
+    color: var(--color-net-700);
     margin-top: 0.3rem;
-    font-weight: 600;
+    font-weight: 700;
   }
+}
 
-  .container-site {
-    width: 100%;
-    max-width: 72rem;
-    margin-inline: auto;
-    padding-inline: 1rem;
-  }
-  @media (min-width: 640px) {
-    .container-site {
-      padding-inline: 1.5rem;
-    }
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
   }
 }

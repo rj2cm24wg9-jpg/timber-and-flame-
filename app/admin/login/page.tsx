@@ -10,7 +10,7 @@ export default function LoginPage() {
     <div className="mx-auto max-w-sm py-10">
       <h1 className="text-3xl font-bold">Owner login</h1>
       {!configured ? (
-        <p className="bg-amber/15 mt-4 rounded-lg p-4">
+        <p className="bg-pine-100 mt-4 rounded-lg p-4">
           Admin login isn&apos;t set up yet. Add <code>ADMIN_EMAIL</code>, <code>ADMIN_PASSWORD_HASH</code> and <code>SESSION_SECRET</code>{" "}
           to the environment variables (see README).
         </p>

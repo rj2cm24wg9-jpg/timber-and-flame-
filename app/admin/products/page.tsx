@@ -3,6 +3,7 @@ import { requireAdmin } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { ActionForm } from "../ui";
 import { updateProductAction } from "../actions";
+import { isSoldOut } from "@/config/catalog";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Products & prices" };
@@ -18,9 +19,14 @@ export default async function AdminProductsPage() {
 
       <div className="mt-6 space-y-6">
         {products.map((p) => (
-          <section key={p.id} className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-5 ring-1">
+          <section key={p.id} className="sheet p-5">
             <ActionForm action={updateProductAction} submitLabel={`Save ${p.name}`}>
               <input type="hidden" name="id" value={p.id} />
+              {isSoldOut(p.id) && (
+                <p className="bg-net-100 text-net-800 mb-4 rounded-md px-3 py-2 font-bold">
+                  Showing as sold out. Your web developer switches this on and off.
+                </p>
+              )}
               <div className="grid gap-4 sm:grid-cols-[1fr_9rem_7rem]">
                 <div>
                   <label className="field-label" htmlFor={`n-${p.id}`}>
@@ -73,15 +79,15 @@ export default async function AdminProductsPage() {
                   <input id={`i-${p.id}`} name="image" defaultValue={p.image ?? ""} placeholder="/images/kindling.jpg" className="field" />
                 </div>
               </div>
-              <label className="mt-4 flex items-center gap-3 font-semibold">
-                <input type="checkbox" name="active" defaultChecked={p.active} className="accent-ember-700 h-5 w-5" />
+              <label className="mt-4 flex items-center gap-3 font-bold">
+                <input type="checkbox" name="active" defaultChecked={p.active} className="accent-net-600 h-5 w-5" />
                 Available to order online
               </label>
             </ActionForm>
           </section>
         ))}
       </div>
-      <p className="text-ink-soft mt-6 text-sm">
+      <p className="text-ink-soft mt-6 text-base">
         Photos: add the file to <code>/public/images</code> and enter its path, e.g. <code>/images/kindling.jpg</code>. Without a photo, a
         simple illustration is shown.
       </p>

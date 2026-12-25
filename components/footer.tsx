@@ -1,66 +1,53 @@
 import Link from "next/link";
 import { Logo } from "./logo";
+import { PhoneIcon } from "./icons";
 import { BRAND } from "@/config/business";
 import { NAV } from "@/lib/site";
 import type { PublicSettings } from "@/lib/catalog";
 
 export function Footer({ settings }: { settings: PublicSettings }) {
+  const links = [...NAV, { href: "/basket", label: "Basket" }, { href: "/privacy", label: "Privacy" }];
   return (
-    <footer className="slats text-cream-200 pb-24 md:pb-0">
-      <div className="container-site grid gap-10 py-14 md:grid-cols-[1.3fr_1fr_1fr]">
+    <footer className="no-print bg-paint-900 pb-24 text-white md:pb-0">
+      <div className="container-site grid gap-10 py-14 md:grid-cols-[1.2fr_1fr_1fr]">
         <div>
-          <Logo tone="light" className="h-16 w-auto" sizes="140px" />
-          <p className="text-cream-200/80 mt-4 max-w-sm">
-            {BRAND.tagline}. Firewood, kindling and road salt supplied in {BRAND.serviceAreaSummary}.
-          </p>
+          <Logo tone="light" className="h-24 w-auto" />
+          <p className="mt-4 max-w-xs">Thank you for supporting a small local business, and keep warm.</p>
         </div>
         <div>
-          <h2 className="label text-ember-200 text-sm">Contact</h2>
-          <address className="mt-3 space-y-1 not-italic">
-            <p className="text-cream-100 font-semibold">{BRAND.name}</p>
-            {settings.addressLine && <p>{settings.addressLine}</p>}
-            <p>
+          <h2 className="text-xl">Order by phone</h2>
+          <address className="mt-3 not-italic">
+            <a href={`tel:${settings.phoneE164}`} className="price inline-flex items-center gap-2 py-1 text-2xl hover:underline">
+              <PhoneIcon className="h-6 w-6" /> {settings.phoneDisplay}
+            </a>
+            {settings.contactEmail && (
+              <a href={`mailto:${settings.contactEmail}`} className="block py-1 break-words underline underline-offset-4">
+                {settings.contactEmail}
+              </a>
+            )}
+            <p className="py-1">
+              {settings.addressLine && <>{settings.addressLine}, </>}
               {BRAND.town}, {BRAND.region}
             </p>
-            <p>
-              <a href={`tel:${settings.phoneE164}`} className="text-cream-100 text-lg font-semibold underline-offset-4 hover:underline">
-                {settings.phoneDisplay}
-              </a>
-            </p>
-            {settings.contactEmail && (
-              <p>
-                <a href={`mailto:${settings.contactEmail}`} className="hover:underline">
-                  {settings.contactEmail}
-                </a>
-              </p>
-            )}
           </address>
         </div>
-        <div>
-          <h2 className="label text-ember-200 text-sm">Explore</h2>
-          <ul className="mt-3 space-y-1">
-            {NAV.map((n) => (
+        <nav aria-label="Footer">
+          <h2 className="text-xl">Find your way</h2>
+          <ul className="mt-3 columns-2">
+            {links.map((n) => (
               <li key={n.href}>
-                <Link href={n.href} className="inline-block py-1 underline-offset-4 hover:text-white hover:underline">
+                <Link href={n.href} className="inline-block py-1.5 underline-offset-4 hover:underline">
                   {n.label}
                 </Link>
               </li>
             ))}
-            <li>
-              <Link href="/basket" className="inline-block py-1 underline-offset-4 hover:text-white hover:underline">
-                Basket
-              </Link>
-            </li>
           </ul>
-        </div>
+        </nav>
       </div>
-      <div className="border-t border-white/10">
-        <div className="container-site text-cream-200/60 flex flex-col gap-1 py-5 text-sm sm:flex-row sm:justify-between">
-          <p>
-            © {new Date().getFullYear()} {BRAND.name}. {BRAND.town}, {BRAND.region}.
-          </p>
-          <p>Thank you for supporting a local small business.</p>
-        </div>
+      <div className="container-site">
+        <p className="border-paint-700 border-t py-5 text-base">
+          © {new Date().getFullYear()} {BRAND.name}
+        </p>
       </div>
     </footer>
   );

@@ -9,62 +9,38 @@ export function ProductVisual({
   visual,
   name,
   sizes = "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw",
-  priority = false,
+  preload = false,
 }: {
   image: string | null;
   visual: string;
   name: string;
   sizes?: string;
-  priority?: boolean;
+  preload?: boolean;
 }) {
   if (image) {
-    return (
-      <Image src={image} alt={`${name} from Timber & Flame, Crieff`} fill sizes={sizes} priority={priority} className="object-cover" />
-    );
+    return <Image src={image} alt={name} fill sizes={sizes} preload={preload} className="object-cover" />;
   }
   return (
-    <div className="woodgrain absolute inset-0 grid place-items-center" role="img" aria-label={`${name} illustration`}>
-      {visual === "kindling" ? <Kindling /> : visual === "salt" ? <Salt /> : <Logs />}
+    <div className="bg-paint-200 absolute inset-0 grid place-items-center" role="img" aria-label={`Drawing of ${name.toLowerCase()}`}>
+      {visual === "salt" ? <Salt /> : <Logs />}
     </div>
   );
 }
 
-function Kindling() {
-  // A tied bundle of split sticks.
-  const sticks = Array.from({ length: 11 }, (_, i) => i);
-  return (
-    <svg viewBox="0 0 200 140" className="h-3/5 w-auto drop-shadow-[0_10px_18px_rgba(0,0,0,.45)]" aria-hidden>
-      {sticks.map((i) => {
-        const x = 40 + i * 11 + (i % 2) * 2;
-        const tilt = (i - 5) * 1.6;
-        return (
-          <g key={i} transform={`rotate(${tilt} ${x} 70)`}>
-            <rect x={x - 4} y={18 + (i % 3) * 4} width="9" height={104 - (i % 3) * 6} rx="2" fill={i % 2 ? "#d6b48a" : "#c79f72"} />
-            <rect x={x - 4} y={18 + (i % 3) * 4} width="9" height="5" rx="2" fill="#a67b4f" />
-          </g>
-        );
-      })}
-      <rect x="34" y="62" width="132" height="12" rx="3" fill="#7e1e24" />
-      <rect x="34" y="62" width="132" height="4" rx="2" fill="#972530" />
-    </svg>
-  );
-}
-
+/** The bright blue sacks on the stand's shelf. */
 function Salt() {
   return (
-    <svg viewBox="0 0 200 160" className="h-3/5 w-auto drop-shadow-[0_10px_18px_rgba(0,0,0,.45)]" aria-hidden>
-      <path d="M52 30 Q100 18 148 30 L156 140 Q100 152 44 140 Z" fill="#f4ede4" />
-      <path d="M52 30 Q100 18 148 30 L150 44 Q100 34 50 44 Z" fill="#d9c9bb" />
-      <rect x="66" y="70" width="68" height="44" rx="4" fill="none" stroke="#3a6ea5" strokeWidth="3" />
-      <text x="100" y="89" textAnchor="middle" fontFamily="Arial Narrow, Impact, sans-serif" fontSize="15" fontWeight="700" fill="#3a6ea5">
-        ROCK
-      </text>
-      <text x="100" y="107" textAnchor="middle" fontFamily="Arial Narrow, Impact, sans-serif" fontSize="15" fontWeight="700" fill="#3a6ea5">
-        SALT
-      </text>
-      {Array.from({ length: 9 }, (_, i) => (
-        <circle key={i} cx={62 + i * 10} cy={132 + (i % 2) * 3} r="2" fill="#d9c9bb" />
-      ))}
+    <svg viewBox="0 0 220 170" className="h-3/4 w-auto" aria-hidden>
+      <path d="M30 150c-10-34-8-78 6-104 12-9 26-6 38-9 14-3 27-2 41 1 12 2 22-1 31 8 14 28 17 72 6 104-38 9-86 8-122 0z" fill="#1a6d9e" />
+      <path d="M36 46c12-9 26-6 38-9 14-3 27-2 41 1 12 2 22-1 31 8-34 10-76 10-110 0z" fill="#2f8cc2" />
+      <path
+        d="M58 62c-6 24-8 52-4 78M98 58c3 28 2 56-3 86M134 60c6 24 7 50 3 78"
+        fill="none"
+        stroke="#12557c"
+        strokeWidth="4"
+        strokeLinecap="round"
+      />
+      <path d="M150 152c6-12 14-10 20-18 7 5 9 9 16 10 5 3 7 6 12 9-15 4-34 4-48-1z" fill="#fff" />
     </svg>
   );
 }
@@ -75,13 +51,13 @@ function Logs() {
       {[
         [70, 95],
         [130, 95],
-        [100, 50],
+        [100, 44],
       ].map(([cx, cy], i) => (
         <g key={i}>
-          <circle cx={cx} cy={cy} r="30" fill="#8a5a3c" />
-          <circle cx={cx} cy={cy} r="24" fill="#d6b48a" />
-          <circle cx={cx} cy={cy} r="15" fill="none" stroke="#b58c62" strokeWidth="2" />
-          <circle cx={cx} cy={cy} r="7" fill="none" stroke="#b58c62" strokeWidth="2" />
+          <circle cx={cx} cy={cy} r="30" fill="#5c4033" />
+          <circle cx={cx} cy={cy} r="25" fill="#ecc98f" />
+          <circle cx={cx} cy={cy} r="16" fill="none" stroke="#c2955a" strokeWidth="2.5" />
+          <circle cx={cx} cy={cy} r="7" fill="none" stroke="#c2955a" strokeWidth="2.5" />
         </g>
       ))}
     </svg>

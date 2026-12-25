@@ -3,6 +3,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schema } from "./db";
 import { buildQuote, findZone, normalisePostcode } from "./delivery";
+import { isPreview } from "./preview";
+import type { OrderView } from "./order-view";
 import type { CheckoutInput } from "./validation";
 import type { OrderWithItems } from "@/db/schema";
 import { canNotify, sendCustomerConfirmation, sendOwnerNotification } from "./email";
@@ -30,11 +32,12 @@ export async function getOrderWithItems(where: { id: string } | { accessToken: s
 }
 
 /**
- * Creates an order from validated input. Prices, products and the delivery
- * charge are all read fresh from the database here — the browser only tells
- * us WHICH products and HOW MANY. Nothing it sends about money is used.
+ * Checks and prices an order from validated input, without saving anything.
+ * Prices, products and the delivery charge are all read fresh from the
+ * database here — the browser only tells us WHICH products and HOW MANY.
+ * Nothing it sends about money is used.
  */
-export async function createOrder(input: CheckoutInput, opts: { stripeAvailable: boolean }): Promise<OrderWithItems> {
+async function priceOrder(input: CheckoutInput, opts: { stripeAvailable: boolean }) {
   const ids = input.items.map((i) => i.productId);
   if (ids.some(isSoldOut)) {
     throw new CheckoutError("One of the items in your basket is sold out. Please remove it and review your basket.", "items");
@@ -87,6 +90,42 @@ export async function createOrder(input: CheckoutInput, opts: { stripeAvailable:
   if (quote.subtotalPence <= 0) throw new CheckoutError("Your basket is empty", "items");
 
   const isDelivery = input.fulfilment === "DELIVERY";
+  return {
+    quote,
+    details: {
+      customerName: input.customerName,
+      phone: input.phone,
+      email: input.email.toLowerCase(),
+      addressLine1: isDelivery ? input.addressLine1 : null,
+      addressLine2: isDelivery ? input.addressLine2 || null : null,
+      town: isDelivery ? input.town : null,
+      postcode,
+      notes: input.notes || null,
+      fulfilment: input.fulfilment,
+      deliveryZoneId,
+      deliveryZoneName,
+      deliveryChargePence,
+      subtotalPence: quote.subtotalPence,
+      totalPence: quote.totalPence,
+      paymentMethod: input.paymentMethod,
+      paymentStatus: input.paymentMethod === "CARD" ? ("AWAITING_PAYMENT" as const) : ("UNPAID" as const),
+    },
+  };
+}
+
+/** Preview deployments only: the confirmation a customer would see, with nothing saved or sent. */
+export async function previewOrder(input: CheckoutInput): Promise<OrderView> {
+  const { quote, details } = await priceOrder(input, { stripeAvailable: false });
+  return {
+    ...details,
+    orderNumber: "TF-SAMPLE",
+    items: quote.lines.map((l) => ({ productName: l.name, quantity: l.quantity, lineTotalPence: l.lineTotalPence })),
+  };
+}
+
+export async function createOrder(input: CheckoutInput, opts: { stripeAvailable: boolean }): Promise<OrderWithItems> {
+  if (isPreview()) throw new Error("Orders are never saved from a preview deployment");
+  const { quote, details } = await priceOrder(input, opts);
   const orderId = randomUUID();
 
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -96,22 +135,7 @@ export async function createOrder(input: CheckoutInput, opts: { stripeAvailable:
           id: orderId,
           orderNumber: newOrderNumber(),
           accessToken: randomBytes(24).toString("base64url"),
-          customerName: input.customerName,
-          phone: input.phone,
-          email: input.email.toLowerCase(),
-          addressLine1: isDelivery ? input.addressLine1 : null,
-          addressLine2: isDelivery ? input.addressLine2 || null : null,
-          town: isDelivery ? input.town : null,
-          postcode,
-          notes: input.notes || null,
-          fulfilment: input.fulfilment,
-          deliveryZoneId,
-          deliveryZoneName,
-          deliveryChargePence,
-          subtotalPence: quote.subtotalPence,
-          totalPence: quote.totalPence,
-          paymentMethod: input.paymentMethod,
-          paymentStatus: input.paymentMethod === "CARD" ? "AWAITING_PAYMENT" : "UNPAID",
+          ...details,
           status: "PENDING",
         });
         await tx.insert(schema.orderItems).values(
@@ -154,14 +178,11 @@ export async function notifyOrderPlaced(orderId: string, firstCardPayment = fals
       const customer = async () => {
         if (order.paymentMethod === "CARD" && !confirmCard) return;
         const [settings] = await tx.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
-        if (!await sendCustomerConfirmation(order, settings?.phoneDisplay ?? "")) {
+        if (!(await sendCustomerConfirmation(order, settings?.phoneDisplay ?? ""))) {
           console.warn("[email] Customer confirmation failed", order.orderNumber);
         }
       };
-      const [owner, confirmation] = await Promise.allSettled([
-        row.ownerNotifiedAt ? true : sendOwnerNotification(order),
-        customer(),
-      ]);
+      const [owner, confirmation] = await Promise.allSettled([row.ownerNotifiedAt ? true : sendOwnerNotification(order), customer()]);
       if (confirmation.status === "rejected") console.error("[email] Customer confirmation unavailable", order.orderNumber);
       if (owner.status !== "fulfilled" || !owner.value) {
         console.error("[email] Owner notification pending", order.orderNumber);

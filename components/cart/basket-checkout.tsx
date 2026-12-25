@@ -6,9 +6,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { basket, useBasket, useBasketReady } from "./cart-store";
 import { QuantityStepper } from "../quantity-stepper";
 import { ProductVisual } from "../product-visual";
-import { LockIcon, PhoneIcon, TruckIcon } from "../icons";
+import { checkFields, FIELD_ORDER, type CheckoutFields } from "@/lib/checkout-form";
 import { buildQuote, findZone, normalisePostcode, type ZoneRule } from "@/lib/delivery";
-import { formatPence } from "@/lib/money";
+import { formatPence, formatPenceShort } from "@/lib/money";
+import { PREVIEW_ORDER_KEY } from "@/lib/order-view";
+import { savedPostcode } from "@/lib/saved-postcode";
 import type { PublicProduct } from "@/lib/catalog";
 
 type Props = {
@@ -25,65 +27,76 @@ type Props = {
 
 type Fulfilment = "DELIVERY" | "COLLECTION";
 type Pay = "CARD" | "PAY_LATER";
+type FieldName = keyof CheckoutFields;
+type CheckoutResponse = { redirectUrl?: string; preview?: unknown; error?: string; fields?: Record<string, string> };
 
-const FIELDS = {
-  customerName: { label: "Full name", autoComplete: "name", type: "text" },
-  phone: { label: "Phone number", autoComplete: "tel", type: "tel", inputMode: "tel" },
-  email: { label: "Email", autoComplete: "email", type: "email", inputMode: "email" },
-  addressLine1: { label: "Address", autoComplete: "address-line1", type: "text" },
-  addressLine2: { label: "Address line 2 (optional)", autoComplete: "address-line2", type: "text" },
-  town: { label: "Town", autoComplete: "address-level2", type: "text" },
-  postcode: { label: "Postcode", autoComplete: "postal-code", type: "text" },
-} as const;
-type FieldName = keyof typeof FIELDS;
+const FIELDS: Record<FieldName, { label: string; autoComplete: string; type: string; maxLength: number; hint?: string }> = {
+  customerName: { label: "Your name", autoComplete: "name", type: "text", maxLength: 80 },
+  phone: { label: "Phone number", autoComplete: "tel", type: "tel", maxLength: 20, hint: "So we can arrange delivery" },
+  email: { label: "Email", autoComplete: "email", type: "email", maxLength: 120, hint: "For your order confirmation" },
+  addressLine1: { label: "House and street", autoComplete: "address-line1", type: "text", maxLength: 120 },
+  addressLine2: { label: "Second address line (optional)", autoComplete: "address-line2", type: "text", maxLength: 120 },
+  town: { label: "Town or village", autoComplete: "address-level2", type: "text", maxLength: 60 },
+  postcode: { label: "Postcode", autoComplete: "postal-code", type: "text", maxLength: 10 },
+};
+
+const EMPTY = {
+  customerName: "",
+  phone: "",
+  email: "",
+  addressLine1: "",
+  addressLine2: "",
+  town: "",
+  postcode: "",
+  notes: "",
+  website: "",
+};
 
 export function BasketCheckout(props: Props) {
+  // The basket lives in the browser, so wait for it rather than flash "empty".
+  if (!useBasketReady()) return <div className="min-h-[60vh]" aria-busy="true" />;
+  return <Checkout {...props} />;
+}
+
+function Checkout(props: Props) {
   const router = useRouter();
   const items = useBasket();
-  const ready = useBasketReady();
   const formRef = useRef<HTMLFormElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   const [fulfilment, setFulfilment] = useState<Fulfilment>("DELIVERY");
-  const [values, setValues] = useState<Record<FieldName | "notes" | "website", string>>({
-    customerName: "",
-    phone: "",
-    email: "",
-    addressLine1: "",
-    addressLine2: "",
-    town: "",
-    postcode: "",
-    notes: "",
-    website: "",
-  });
+  const [values, setValues] = useState(() => ({ ...EMPTY, postcode: savedPostcode() }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  // "done" stays true while the confirmation page loads, so the empty basket never flashes up.
+  const [state, setState] = useState<"idle" | "sending" | "done">("idle");
 
   const productById = useMemo(() => new Map(props.products.map((p) => [p.id, p])), [props.products]);
 
-  // Drop anything in the stored basket that's no longer on sale.
+  // Drop anything in the stored basket that's no longer on sale, and say so.
+  const [removed, setRemoved] = useState(0);
   const unavailable = Object.keys(items).filter((id) => !productById.has(id));
+  if (unavailable.length > removed) setRemoved(unavailable.length);
+  const unavailableKey = unavailable.join(",");
   useEffect(() => {
-    unavailable.forEach((id) => basket.remove(id));
-  }, [unavailable.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (unavailableKey) unavailableKey.split(",").forEach((id) => basket.remove(id));
+  }, [unavailableKey]);
 
   const lines = Object.entries(items)
     .filter(([id]) => productById.has(id))
     .map(([productId, quantity]) => ({ productId, quantity }));
 
   // Delivery preview — the server recalculates this authoritatively.
+  const delivery = fulfilment === "DELIVERY";
   const postcode = normalisePostcode(values.postcode);
-  const zone = fulfilment === "DELIVERY" && postcode ? findZone(postcode, props.zones) : null;
-  const deliveryCharge = fulfilment === "COLLECTION" ? 0 : zone ? zone.chargePence : null;
-  const quote = buildQuote(lines, props.products, deliveryCharge);
-  const noDeliveryHere = fulfilment === "DELIVERY" && postcode && !zone;
+  const zone = delivery && postcode ? findZone(postcode, props.zones) : null;
+  const quote = buildQuote(lines, props.products, delivery ? (zone?.chargePence ?? null) : 0);
+  const noDeliveryHere = delivery && !!postcode && !zone;
+  const chargeUnknown = zone?.chargePence === null;
 
   // Payment options.
-  const cardPossible = props.stripeAvailable && !(fulfilment === "DELIVERY" && zone && zone.chargePence === null);
-  const payOptions: Pay[] = [
-    ...(props.stripeAvailable ? (["CARD"] as const) : []),
-    ...(props.payLaterEnabled ? (["PAY_LATER"] as const) : []),
-  ];
+  const cardPossible = props.stripeAvailable && !chargeUnknown;
+  const canPay = props.stripeAvailable || props.payLaterEnabled;
   const [payChoice, setPayChoice] = useState<Pay>(props.stripeAvailable ? "CARD" : "PAY_LATER");
   const pay: Pay = payChoice === "CARD" && !cardPossible && props.payLaterEnabled ? "PAY_LATER" : payChoice;
 
@@ -93,12 +106,21 @@ export function BasketCheckout(props: Props) {
     if (formError) setFormError(null);
   }
 
+  function showErrors(fields: Record<string, string>, message: string) {
+    setErrors(fields);
+    setFormError(message);
+    const first = FIELD_ORDER.find((f) => fields[f]);
+    if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (state !== "idle" || lines.length === 0) return;
     setFormError(null);
+    const problems = checkFields(values, delivery);
+    if (Object.keys(problems).length > 0) return showErrors(problems, "Some details are missing or need fixing. They're marked in red.");
     setErrors({});
-    if (lines.length === 0) return;
-    setSubmitting(true);
+    setState("sending");
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
@@ -106,66 +128,91 @@ export function BasketCheckout(props: Props) {
         // Only IDs + quantities + details. The server sets every price.
         body: JSON.stringify({ ...values, items: lines, fulfilment, paymentMethod: pay }),
       });
-      const data = (await res.json().catch(() => ({}))) as { redirectUrl?: string; error?: string; fields?: Record<string, string> };
+      const data = (await res.json().catch(() => ({}))) as CheckoutResponse;
       if (!res.ok || !data.redirectUrl) {
-        setFormError(data.error ?? "Something went wrong. Please try again.");
-        if (data.fields) {
-          setErrors(data.fields);
-          const first = Object.keys(data.fields)[0];
-          formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
-        }
-        setSubmitting(false);
-        return;
+        setState("idle");
+        return showErrors(data.fields ?? {}, data.error ?? "Your order didn't go through. Try again, or give us a call.");
       }
+      setState("done");
       if (data.redirectUrl.startsWith("/")) {
-        basket.clear();
+        if (data.preview) sessionStorage.setItem(PREVIEW_ORDER_KEY, JSON.stringify(data.preview));
         router.push(data.redirectUrl);
+        basket.clear();
       } else {
         window.location.assign(data.redirectUrl); // Stripe Checkout
       }
     } catch {
-      setFormError("We couldn't reach the server. Check your connection and try again, or give us a call.");
-      setSubmitting(false);
+      setState("idle");
+      setFormError("We couldn't reach the website. Check your connection and try again, or give us a call.");
     }
   }
 
-  if (!ready) {
-    return <div className="container-site min-h-[50vh] py-16" aria-busy="true" />;
+  function removeLine(id: string) {
+    basket.remove(id);
+    headingRef.current?.focus();
+  }
+
+  const phone = (
+    <a href={`tel:${props.phoneE164}`} className="link whitespace-nowrap">
+      {props.phoneDisplay}
+    </a>
+  );
+
+  const removedNotice = removed > 0 && (
+    <p role="status" className="bg-pine-100 mt-5 rounded-md p-4">
+      We took {removed === 1 ? "an item" : `${removed} items`} out of your basket because {removed === 1 ? "it's" : "they're"} no longer
+      available.
+    </p>
+  );
+
+  if (state === "done") {
+    return (
+      <div className="container-site min-h-[60vh] py-14" role="status">
+        <p className="font-display text-3xl font-bold">Placing your order…</p>
+      </div>
+    );
   }
 
   if (lines.length === 0) {
     return (
-      <div className="container-site py-16 text-center md:py-24">
-        <h1 className="text-4xl font-bold">Your basket is empty</h1>
-        <p className="text-ink-soft mt-3 text-lg">Add some firewood, kindling or road salt to get started.</p>
-        <Link href="/shop" className="btn btn-primary mt-8 px-10">
+      <div className="container-site min-h-[55vh] py-14 md:py-20">
+        <h1 ref={headingRef} tabIndex={-1} className="text-4xl outline-none focus-visible:shadow-none md:text-5xl">
+          Your basket is empty
+        </h1>
+        {removedNotice}
+        <p className="mt-4 text-xl">Pick your logs, kindling or salt from the shop and they&apos;ll appear here.</p>
+        <Link href="/shop" className="btn btn-primary mt-7">
           Shop firewood
         </Link>
       </div>
     );
   }
 
-  const field = (name: FieldName, extra?: { half?: boolean; onBlur?: () => void }) => {
+  const field = (name: FieldName, half = false) => {
     const f = FIELDS[name];
     const err = errors[name];
-    const required = !name.endsWith("2");
+    const describedBy = [f.hint && `h-${name}`, err && `e-${name}`].filter(Boolean).join(" ");
     return (
-      <div className={extra?.half ? "" : "sm:col-span-2"}>
+      <div className={half ? "" : "sm:col-span-2"}>
         <label htmlFor={`f-${name}`} className="field-label">
           {f.label}
         </label>
+        {f.hint && (
+          <p id={`h-${name}`} className="text-ink-soft -mt-1 mb-1.5 text-base">
+            {f.hint}
+          </p>
+        )}
         <input
           id={`f-${name}`}
           name={name}
           type={f.type}
-          inputMode={"inputMode" in f ? f.inputMode : undefined}
           autoComplete={f.autoComplete}
-          required={required}
+          maxLength={f.maxLength}
+          required={name !== "addressLine2"}
           value={values[name]}
           onChange={(e) => set(name, e.target.value)}
-          onBlur={extra?.onBlur}
           aria-invalid={err ? true : undefined}
-          aria-describedby={err ? `e-${name}` : undefined}
+          aria-describedby={describedBy || undefined}
           className={`field ${name === "postcode" ? "uppercase" : ""}`}
         />
         {err && (
@@ -177,51 +224,53 @@ export function BasketCheckout(props: Props) {
     );
   };
 
-  const submitLabel = submitting ? "Placing order…" : pay === "CARD" ? `Pay ${formatPence(quote.totalPence)} securely` : "Place order";
-  const hasSoldOut = quote.lines.some((l) => productById.get(l.productId)?.soldOut);
-  const canSubmit = !submitting && !noDeliveryHere && payOptions.length > 0 && !hasSoldOut;
+  const radio = (checked: boolean, disabled = false) =>
+    `flex items-start gap-3 rounded-md border-2 p-4 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink ${disabled ? "cursor-not-allowed text-ink-soft" : "cursor-pointer"} ${checked ? "border-ink bg-pine-100" : "border-line"}`;
+
+  const sending = state === "sending";
+  const hasSoldOut = lines.some((l) => productById.get(l.productId)?.soldOut);
+  const blocked = noDeliveryHere || !canPay || hasSoldOut;
 
   return (
     <div className="container-site py-8 md:py-12">
-      <h1 className="text-4xl font-bold md:text-5xl">Basket &amp; checkout</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="text-4xl outline-none focus-visible:shadow-none md:text-5xl">
+        Your basket
+      </h1>
       {props.cancelled && (
-        <p role="status" className="bg-amber/15 mt-4 rounded-lg p-4 font-semibold">
-          Payment was cancelled — nothing has been charged. Your basket is still here.
+        <p role="status" className="bg-pine-100 mt-5 rounded-md p-4 font-bold">
+          You cancelled the card payment, so nothing has been charged. Your basket is still here.
         </p>
       )}
+      {removedNotice}
 
-      <form ref={formRef} onSubmit={submit} noValidate className="mt-8 grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-start">
-        <div className="space-y-8">
-          {/* 1. Items */}
-          <section aria-labelledby="h-items" className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-5 ring-1 md:p-6">
-            <h2 id="h-items" className="label text-xl font-semibold">
-              1. Your items
-            </h2>
-            {errors.items && <p className="field-error">{errors.items}</p>}
-            <ul className="divide-ink/10 mt-4 divide-y">
+      <form ref={formRef} onSubmit={submit} noValidate className="mt-7 grid gap-8 lg:grid-cols-[1.5fr_1fr] lg:items-start lg:gap-12">
+        <div className="space-y-10">
+          <section aria-label="Items in your basket">
+            {errors.items && <p className="field-error mb-3">{errors.items}</p>}
+            <ul className="divide-line border-line divide-y border-y">
               {quote.lines.map((l) => {
                 const p = productById.get(l.productId)!;
                 return (
-                  <li key={l.productId} className="flex flex-wrap items-center gap-4 py-4">
-                    <div className="bg-wood-800 relative h-16 w-16 shrink-0 overflow-hidden rounded-lg">
-                      <ProductVisual image={p.image} visual={p.visual} name={p.name} sizes="64px" />
+                  <li
+                    key={l.productId}
+                    className="grid grid-cols-[4.5rem_1fr_auto] items-start gap-x-4 gap-y-3 py-4 sm:grid-cols-[5.5rem_1fr_auto]"
+                  >
+                    <div className="relative row-span-2 aspect-square overflow-hidden rounded-md">
+                      <ProductVisual image={p.image} visual={p.visual} name="" sizes="88px" />
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{p.name}</p>
-                      {p.soldOut && <p className="text-ember-700 text-sm font-bold">SOLD OUT — please remove this item to continue.</p>}
-                      <p className="text-ink-soft text-sm">
-                        {formatPence(l.unitPricePence)} {p.unitLabel}
+                    <div className="min-w-0">
+                      <Link href={`/shop/${p.id}`} className="leading-snug font-bold underline-offset-4 hover:underline">
+                        {p.name}
+                      </Link>
+                      <p className="text-ink-soft text-base">
+                        {formatPenceShort(l.unitPricePence)} {p.unitLabel}
                       </p>
+                      {p.soldOut && <p className="field-error">Sold out. Remove it to carry on with your order.</p>}
                     </div>
-                    <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
-                      <QuantityStepper size="sm" value={l.quantity} onChange={(q) => basket.set(l.productId, q)} label={p.name} />
-                      <p className="label w-20 text-right text-xl font-semibold">{formatPence(l.lineTotalPence)}</p>
-                      <button
-                        type="button"
-                        onClick={() => basket.remove(l.productId)}
-                        className="text-ember-700 text-sm font-semibold underline underline-offset-2"
-                        aria-label={`Remove ${p.name}`}
-                      >
+                    <p className="price text-2xl">{formatPenceShort(l.lineTotalPence)}</p>
+                    <div className="col-span-2 flex flex-wrap items-center gap-4">
+                      {!p.soldOut && <QuantityStepper value={l.quantity} onChange={(q) => basket.set(l.productId, q)} label={p.name} />}
+                      <button type="button" onClick={() => removeLine(l.productId)} className="link py-2" aria-label={`Remove ${p.name}`}>
                         Remove
                       </button>
                     </div>
@@ -229,58 +278,74 @@ export function BasketCheckout(props: Props) {
                 );
               })}
             </ul>
-            <Link href="/shop" className="text-ember-700 mt-2 inline-block text-sm font-semibold underline underline-offset-2">
-              + Add more items
+            <Link href="/shop" className="link mt-4 inline-block">
+              Add something else
             </Link>
           </section>
 
-          {/* 2. Delivery */}
-          <section aria-labelledby="h-delivery" className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-5 ring-1 md:p-6">
-            <h2 id="h-delivery" className="label text-xl font-semibold">
-              2. {props.collectionEnabled ? "Delivery or collection" : "Delivery details"}
+          <section aria-labelledby="h-details">
+            <h2 id="h-details" className="text-3xl">
+              {props.collectionEnabled ? "Delivery or collection" : "Where should we deliver?"}
             </h2>
-
             {props.collectionEnabled && (
-              <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
+              <fieldset className="mt-5 grid gap-3 sm:grid-cols-2">
                 <legend className="sr-only">Delivery or collection</legend>
                 {(["DELIVERY", "COLLECTION"] as const).map((opt) => (
-                  <label
-                    key={opt}
-                    className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 ${fulfilment === opt ? "border-ember-700 bg-white" : "border-cream-300"}`}
-                  >
+                  <label key={opt} className={radio(fulfilment === opt)}>
                     <input
                       type="radio"
                       name="fulfilment"
-                      value={opt}
                       checked={fulfilment === opt}
                       onChange={() => setFulfilment(opt)}
-                      className="accent-ember-700 h-5 w-5"
+                      className="accent-net-600 mt-1 h-5 w-5"
                     />
-                    <span className="font-semibold">{opt === "DELIVERY" ? "Deliver to me" : "I'll collect"}</span>
+                    <span className="font-bold">{opt === "DELIVERY" ? "Deliver it to me" : "I'll collect it"}</span>
                   </label>
                 ))}
               </fieldset>
             )}
-            {fulfilment === "COLLECTION" && props.collectionInstructions && (
-              <p className="bg-cream-200/60 mt-4 rounded-lg p-4 whitespace-pre-line">{props.collectionInstructions}</p>
+            {!delivery && props.collectionInstructions && (
+              <p className="bg-pine-100 mt-4 rounded-md p-4 whitespace-pre-line">{props.collectionInstructions}</p>
             )}
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="mt-5 grid items-end gap-x-4 gap-y-5 sm:grid-cols-2">
               {field("customerName")}
-              {field("phone", { half: true })}
-              {field("email", { half: true })}
-              {fulfilment === "DELIVERY" && (
+              {field("phone", true)}
+              {field("email", true)}
+              {delivery && (
                 <>
                   {field("addressLine1")}
                   {field("addressLine2")}
-                  {field("town", { half: true })}
-                  {field("postcode", { half: true })}
+                  {field("town", true)}
+                  {field("postcode", true)}
+                  <p className="sm:col-span-2" role="status">
+                    {!postcode ? (
+                      "Your postcode tells us what delivery costs."
+                    ) : noDeliveryHere ? (
+                      <strong className="text-net-700">We don&apos;t deliver to {postcode} through the website.</strong>
+                    ) : zone!.chargePence === 0 ? (
+                      <strong className="text-twine">Delivery to {postcode} is included in the price.</strong>
+                    ) : chargeUnknown ? (
+                      <>
+                        <strong>{postcode} is outside our Crieff delivery area.</strong> Place your order and we&apos;ll confirm the
+                        delivery cost with you before anything is delivered.
+                      </>
+                    ) : (
+                      <strong>
+                        Delivery to {postcode} costs {formatPence(zone!.chargePence!)}.
+                      </strong>
+                    )}
+                    {noDeliveryHere && <> Call {phone} and we&apos;ll see what we can do.</>}
+                  </p>
                 </>
               )}
               <div className="sm:col-span-2">
                 <label htmlFor="f-notes" className="field-label">
                   Anything we should know? (optional)
                 </label>
+                <p id="h-notes" className="text-ink-soft -mt-1 mb-1.5 text-base">
+                  For example, where to put the logs or the best time to call
+                </p>
                 <textarea
                   id="f-notes"
                   name="notes"
@@ -288,7 +353,7 @@ export function BasketCheckout(props: Props) {
                   maxLength={500}
                   value={values.notes}
                   onChange={(e) => set("notes", e.target.value)}
-                  placeholder="e.g. where to leave the bags, best time to call"
+                  aria-describedby="h-notes"
                   className="field"
                 />
               </div>
@@ -306,169 +371,116 @@ export function BasketCheckout(props: Props) {
                 </label>
               </div>
             </div>
-
-            {fulfilment === "DELIVERY" && (
-              <div className="bg-cream-200/60 mt-5 flex items-start gap-3 rounded-lg p-4" aria-live="polite">
-                <TruckIcon className="text-ember-700 mt-0.5 h-6 w-6 shrink-0" />
-                <p>
-                  {!postcode ? (
-                    "Enter your postcode to see your delivery option."
-                  ) : noDeliveryHere ? (
-                    <strong className="text-ember-700">
-                      Sorry, we don&apos;t currently deliver to {postcode} online — please give us a call.
-                    </strong>
-                  ) : zone!.chargePence === 0 ? (
-                    <>
-                      <strong>{zone!.name}: free delivery.</strong> We&apos;ll be in touch to arrange a time.
-                    </>
-                  ) : zone!.chargePence === null ? (
-                    <>
-                      <strong>{zone!.name}:</strong> a small delivery charge applies. We&apos;ll confirm it with you when we call, before
-                      anything is delivered.
-                    </>
-                  ) : (
-                    <>
-                      <strong>
-                        {zone!.name}: {formatPence(zone!.chargePence)} delivery.
-                      </strong>
-                    </>
-                  )}
-                </p>
-              </div>
-            )}
           </section>
 
-          {/* 3. Payment */}
-          <section aria-labelledby="h-pay" className="bg-cream-50 shadow-card ring-ink/5 rounded-xl p-5 ring-1 md:p-6">
-            <h2 id="h-pay" className="label text-xl font-semibold">
-              3. Payment
+          <section aria-labelledby="h-pay">
+            <h2 id="h-pay" className="text-3xl">
+              Payment
             </h2>
             {errors.paymentMethod && <p className="field-error">{errors.paymentMethod}</p>}
-            {payOptions.length === 0 ? (
-              <p className="mt-3">
-                Online ordering is paused. Please call{" "}
-                <a className="text-ember-700 font-semibold underline" href={`tel:${props.phoneE164}`}>
-                  {props.phoneDisplay}
-                </a>
-                .
-              </p>
-            ) : (
-              <fieldset className="mt-4 space-y-3">
+            {!canPay ? (
+              <p className="mt-3">Online ordering is paused at the moment. Call {phone} to order.</p>
+            ) : props.stripeAvailable ? (
+              <fieldset className="mt-5 space-y-3">
                 <legend className="sr-only">How would you like to pay?</legend>
-                {props.stripeAvailable && (
-                  <label
-                    className={`flex items-start gap-3 rounded-lg border-2 p-4 ${!cardPossible ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${pay === "CARD" ? "border-ember-700 bg-white" : "border-cream-300"}`}
-                  >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="CARD"
-                      disabled={!cardPossible}
-                      checked={pay === "CARD"}
-                      onChange={() => setPayChoice("CARD")}
-                      className="accent-ember-700 mt-1 h-5 w-5"
-                    />
-                    <span>
-                      <span className="flex items-center gap-2 font-semibold">
-                        <LockIcon className="h-4 w-4" /> Pay by card now
-                      </span>
-                      <span className="text-ink-soft block text-sm">
-                        {cardPossible
-                          ? "Secure payment through Stripe. We never see or store your card details."
-                          : "Not available until the delivery charge for your area is confirmed."}
-                      </span>
-                    </span>
-                  </label>
-                )}
+                <label className={radio(pay === "CARD", !cardPossible)}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    disabled={!cardPossible}
+                    checked={pay === "CARD"}
+                    onChange={() => setPayChoice("CARD")}
+                    className="accent-net-600 mt-1 h-5 w-5 shrink-0"
+                  />
+                  <span>
+                    <strong className="block">Pay by card now</strong>
+                    {cardPossible
+                      ? "Secure payment through Stripe. We never see your card details."
+                      : "Not available until we've confirmed the delivery cost for your area."}
+                  </span>
+                </label>
                 {props.payLaterEnabled && (
-                  <label
-                    className={`flex cursor-pointer items-start gap-3 rounded-lg border-2 p-4 ${pay === "PAY_LATER" ? "border-ember-700 bg-white" : "border-cream-300"}`}
-                  >
+                  <label className={radio(pay === "PAY_LATER")}>
                     <input
                       type="radio"
                       name="paymentMethod"
-                      value="PAY_LATER"
                       checked={pay === "PAY_LATER"}
                       onChange={() => setPayChoice("PAY_LATER")}
-                      className="accent-ember-700 mt-1 h-5 w-5"
+                      className="accent-net-600 mt-1 h-5 w-5 shrink-0"
                     />
                     <span>
-                      <span className="font-semibold">Order now, pay later</span>
-                      <span className="text-ink-soft block text-sm">
-                        No payment is taken online. Timber &amp; Flame will contact you to confirm your order and arrange payment.
-                      </span>
+                      <strong className="block">Order now, pay later</strong>
+                      We&apos;ll contact you to confirm your order and agree how you&apos;ll pay.
                     </span>
                   </label>
                 )}
               </fieldset>
+            ) : (
+              <p className="mt-3">
+                <strong>You don&apos;t pay anything now.</strong> We&apos;ll contact you to confirm your order and agree how you&apos;ll
+                pay.
+              </p>
             )}
           </section>
         </div>
 
-        {/* Summary */}
-        <aside aria-labelledby="h-summary" className="bg-char-900 text-cream-100 shadow-card rounded-xl p-5 md:p-6 lg:sticky lg:top-28">
-          <h2 id="h-summary" className="label text-xl font-semibold">
-            Order summary
+        <section aria-labelledby="h-summary" className="sheet p-5 md:p-7 lg:sticky lg:top-28">
+          <h2 id="h-summary" className="text-2xl">
+            Your order
           </h2>
-          <dl className="text-cream-200 mt-4 space-y-2">
+          <dl className="mt-4 space-y-2">
             {quote.lines.map((l) => (
               <div key={l.productId} className="flex justify-between gap-4">
                 <dt>
                   {l.quantity} × {l.name}
                 </dt>
-                <dd>{formatPence(l.lineTotalPence)}</dd>
+                <dd className="font-bold">{formatPence(l.lineTotalPence)}</dd>
               </div>
             ))}
-            <div className="flex justify-between gap-4 border-t border-white/10 pt-2">
-              <dt>Subtotal</dt>
-              <dd>{formatPence(quote.subtotalPence)}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt>{fulfilment === "COLLECTION" ? "Collection" : "Delivery"}</dt>
-              <dd className="text-right">
-                {fulfilment === "COLLECTION"
-                  ? "Free"
+            <div className="border-line flex justify-between gap-4 border-t pt-3">
+              <dt>{delivery ? "Delivery" : "Collection"}</dt>
+              <dd className="text-right font-bold">
+                {!delivery
+                  ? "Included"
                   : !postcode
-                    ? "Enter postcode"
+                    ? "Add your postcode"
                     : noDeliveryHere
-                      ? "—"
+                      ? "Not available"
                       : zone!.chargePence === 0
-                        ? "FREE"
-                        : zone!.chargePence === null
-                          ? "To be confirmed"
-                          : formatPence(zone!.chargePence)}
+                        ? "Included"
+                        : chargeUnknown
+                          ? "We'll confirm"
+                          : formatPence(zone!.chargePence!)}
               </dd>
             </div>
-            <div className="text-cream-50 flex items-baseline justify-between gap-4 border-t border-white/10 pt-3">
-              <dt className="label text-lg">Total</dt>
-              <dd className="label text-3xl font-semibold">
-                {formatPence(quote.totalPence)}
-                {fulfilment === "DELIVERY" && zone?.chargePence === null && (
-                  <span className="text-cream-200 block text-right text-sm font-normal">+ delivery</span>
-                )}
+            <div className="border-line flex items-baseline justify-between gap-4 border-t pt-3">
+              <dt className="font-display text-xl font-bold">Total</dt>
+              <dd className="text-right">
+                <span className="price text-4xl">{formatPence(quote.totalPence)}</span>
+                {chargeUnknown && <span className="block">plus delivery</span>}
               </dd>
             </div>
           </dl>
 
           {formError && (
-            <p role="alert" className="bg-ember-700 mt-4 rounded-lg p-3 font-semibold text-white">
+            <p role="alert" className="bg-net-100 text-net-800 mt-4 rounded-md p-3 font-bold">
               {formError}
             </p>
           )}
 
-          <button type="submit" disabled={!canSubmit} className="btn btn-primary mt-5 w-full text-lg" aria-busy={submitting}>
-            {submitLabel}
+          <button type="submit" disabled={sending || blocked} className="btn btn-primary mt-5 w-full text-xl" aria-busy={sending}>
+            {sending ? "Placing your order…" : pay === "CARD" ? `Pay ${formatPence(quote.totalPence)}` : "Place order"}
           </button>
-          <p className="text-cream-200/70 mt-3 text-center text-sm">
-            {pay === "CARD" ? "You'll be taken to Stripe's secure payment page." : "You'll get an order number straight away."}
+          {hasSoldOut && <p className="mt-3">Remove the sold-out item to place your order.</p>}
+          <p className="mt-4 text-base">
+            {pay === "CARD" ? "You'll go to Stripe's secure payment page. " : ""}
+            We only use your details to handle your order.{" "}
+            <Link href="/privacy" className="link">
+              Privacy
+            </Link>
           </p>
-          <a
-            href={`tel:${props.phoneE164}`}
-            className="text-cream-200 mt-4 flex items-center justify-center gap-2 text-sm underline-offset-4 hover:underline"
-          >
-            <PhoneIcon className="h-4 w-4" /> Rather order by phone? {props.phoneDisplay}
-          </a>
-        </aside>
+          <p className="border-line mt-4 border-t pt-4">Rather order by phone? Call {phone}.</p>
+        </section>
       </form>
     </div>
   );
