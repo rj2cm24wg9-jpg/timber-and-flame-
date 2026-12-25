@@ -23,12 +23,12 @@ export function ProductPanel({ group, wide = false, preload = false }: { group: 
           visual={selected.visual}
           name={selected.name}
           preload={preload}
-          sizes={wide ? "(min-width: 768px) 500px, 100vw" : "(min-width: 768px) 380px, 100vw"}
+          sizes={wide ? "(min-width: 768px) 500px, 100vw" : "(min-width: 640px) 380px, 100vw"}
         />
       </div>
       <div className={`flex flex-1 flex-col p-5 ${wide ? "md:p-8" : ""}`}>
-        <div className="flex items-start justify-between gap-4">
-          <h3 className="text-2xl">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <h3 className="min-w-0 flex-1 text-2xl">
             <Link href={`/shop/${selected.id}`} className="underline-offset-4 hover:underline">
               {group.title}
             </Link>
@@ -66,6 +66,11 @@ export function ProductPanel({ group, wide = false, preload = false }: { group: 
           </fieldset>
         )}
         {variants.length === 1 && detail.wood && <p className="mb-5 font-bold">{detail.wood} only</p>}
+        {group.seasoning === "part" && (
+          <p className="bg-pine-100 mb-5 rounded-md px-3 py-2">
+            <strong>Not ready to use yet.</strong> Stack them under cover to finish drying before you burn them.
+          </p>
+        )}
         <AddControl key={selected.id} product={selected} />
       </div>
     </article>

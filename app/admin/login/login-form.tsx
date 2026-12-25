@@ -1,17 +1,18 @@
 "use client";
 
+import { useActionState } from "react";
 import { loginAction } from "../actions";
-import { useActionSubmit } from "../ui";
 
 export function LoginForm() {
-  const { state, pending, onSubmit } = useActionSubmit(loginAction);
+  // A real form action, so it still posts safely if it's sent before the page has finished loading.
+  const [state, action, pending] = useActionState(loginAction, {});
   return (
-    <form onSubmit={onSubmit} className="mt-6 space-y-4">
+    <form action={action} className="mt-6 space-y-4">
       <div>
         <label htmlFor="email" className="field-label">
           Email
         </label>
-        <input id="email" name="email" type="email" autoComplete="username" required className="field" />
+        <input id="email" name="email" type="email" autoComplete="username" defaultValue={state.email} required className="field" />
       </div>
       <div>
         <label htmlFor="password" className="field-label">

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { BRAND } from "@/config/business";
+import { shareTags } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 
 // Besley: a Clarendon, like the lettering on the stand's sign.
@@ -23,15 +24,7 @@ export const metadata: Metadata = {
   description:
     "Seasoned logs, kindling and road salt from Timber & Flame in Crieff, Perthshire. Order online by the bag or pickup load, with delivery in Crieff included in the price.",
   applicationName: BRAND.name,
-  openGraph: {
-    type: "website",
-    locale: "en_GB",
-    siteName: BRAND.name,
-    images: [
-      { url: "/og.jpg", width: 1200, height: 630, alt: "Timber & Flame Firewood: logs, kindling and road salt, delivered in Crieff" },
-    ],
-  },
-  twitter: { card: "summary_large_image", images: ["/og.jpg"] },
+  ...shareTags("/"),
   formatDetection: { telephone: true },
 };
 

@@ -27,18 +27,21 @@ export function PriceBoard({ products }: { products: PublicProduct[] }) {
         {products.map((p) => {
           const d = describe(p);
           return (
-            <li key={p.id} className="flex min-h-16 items-stretch gap-2.5 pr-2.5 sm:gap-4 sm:pr-4">
-              <span className={`w-2 shrink-0 ${STRIPE[p.accent] ?? "bg-net-600"}`} aria-hidden />
-              <div className="min-w-0 flex-1 self-center py-1.5">
+            <li
+              key={p.id}
+              className="relative flex min-h-16 flex-wrap items-center gap-x-2.5 py-1 pr-2.5 pl-[18px] sm:gap-x-4 sm:pr-4 sm:pl-6"
+            >
+              <span className={`absolute inset-y-0 left-0 w-2 ${STRIPE[p.accent] ?? "bg-net-600"}`} aria-hidden />
+              <div className="min-w-0 flex-1 basis-full py-0.5 min-[19rem]:basis-0">
                 <Link href={`/shop/${p.id}`} className="leading-tight font-bold underline-offset-4 hover:underline">
                   {d.title}
                 </Link>
                 <p className="text-ink-soft text-base leading-snug">{d.detail}</p>
               </div>
-              <p className={`price self-center text-[1.375rem] sm:text-[1.75rem] ${p.soldOut ? "text-ink-soft font-normal" : ""}`}>
+              <p className={`price text-[1.375rem] sm:text-[1.75rem] ${p.soldOut ? "text-ink-soft font-normal" : ""}`}>
                 {formatPenceShort(p.pricePence)}
               </p>
-              <div className="flex w-[6.75rem] shrink-0 items-center justify-end sm:w-36">
+              <div className="ml-auto flex min-w-[6.75rem] shrink-0 items-center justify-end sm:w-36">
                 <AddControl product={p} size="board" />
               </div>
             </li>

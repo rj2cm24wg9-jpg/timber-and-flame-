@@ -7,6 +7,16 @@ import { describe } from "@/lib/products";
 import { formatPenceShort } from "@/lib/money";
 import type { PublicProduct } from "@/lib/catalog";
 
+/** The lowest price for each level of seasoning, so a cheap part-seasoned load never stands in for a dry one. */
+function prices(items: PublicProduct[]) {
+  return (["full", "part", null] as const).flatMap((seasoning) => {
+    const matching = items.filter((p) => describe(p).seasoning === seasoning).sort((a, b) => a.pricePence - b.pricePence);
+    if (matching.length === 0) return [];
+    const label = seasoning === "full" ? "Fully seasoned" : seasoning === "part" ? "Part-seasoned" : matching[0].name;
+    return [{ label, product: matching[0], several: matching.length > 1 }];
+  });
+}
+
 /** The three amounts we sell, side by side, so people can picture what they're getting. */
 export function SizeGuide({ products }: { products: PublicProduct[] }) {
   const sizes = [
@@ -21,7 +31,7 @@ export function SizeGuide({ products }: { products: PublicProduct[] }) {
       title: "Bulk bag",
       image: bulk,
       alt: "A white bulk bag full of split logs",
-      text: "A big builder's-style bag of logs for a wood burner, fireplace or fire pit.",
+      text: "A big builder's-style bag, filled to the top with logs.",
       items: products.filter((p) => describe(p).title === "Bulk bag"),
     },
     {
@@ -50,33 +60,32 @@ export function SizeGuide({ products }: { products: PublicProduct[] }) {
           </p>
         </div>
         <ul className="mt-9 grid gap-x-8 gap-y-10 md:grid-cols-3">
-          {sizes.map((s) => {
-            const from = Math.min(...s.items.map((p) => p.pricePence));
-            const target = s.items.length === 1 ? `/shop/${s.items[0].id}` : `/shop#${s.items[0].id}`;
-            return (
-              <li key={s.title}>
-                <Image
-                  src={s.image}
-                  alt={s.alt}
-                  placeholder="blur"
-                  sizes="(min-width: 768px) 380px, 100vw"
-                  className="aspect-[4/3] w-full rounded-md object-cover"
-                />
-                <div className="mt-4 flex items-baseline justify-between gap-3">
-                  <h3 className="text-2xl">
-                    <Link href={target} className="underline-offset-4 hover:underline">
-                      {s.title}
+          {sizes.map((s) => (
+            <li key={s.title}>
+              <Image
+                src={s.image}
+                alt={s.alt}
+                placeholder="blur"
+                sizes="(min-width: 768px) 380px, 100vw"
+                className="aspect-[4/3] w-full rounded-md object-cover"
+              />
+              <h3 className="mt-4 text-2xl">{s.title}</h3>
+              <p className="mt-2">{s.text}</p>
+              <ul className="divide-line border-line mt-3 divide-y border-y">
+                {prices(s.items).map(({ label, product, several }) => (
+                  <li key={product.id} className="flex items-baseline justify-between gap-3 py-2.5">
+                    <Link href={`/shop#${product.id}`} className="link">
+                      {label}
                     </Link>
-                  </h3>
-                  <p>
-                    {s.items.length > 1 && "from "}
-                    <span className="price text-2xl">{formatPenceShort(from)}</span>
-                  </p>
-                </div>
-                <p className="mt-2">{s.text}</p>
-              </li>
-            );
-          })}
+                    <span>
+                      {several && "from "}
+                      <span className="price text-2xl">{formatPenceShort(product.pricePence)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
         </ul>
       </div>
     </section>

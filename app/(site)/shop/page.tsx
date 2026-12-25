@@ -4,6 +4,7 @@ import { ProductPanel } from "@/components/product-panel";
 import { PageHeader } from "@/components/sections";
 import { getActiveProducts, getSettings } from "@/lib/catalog";
 import { groupProducts } from "@/lib/products";
+import { shareTags } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   description:
     "Order seasoned firewood by the net bag, bulk bag or pickup load, plus kindling and road salt. Clear prices with delivery in Crieff included.",
   alternates: { canonical: "/shop" },
-  openGraph: { url: "/shop" },
+  ...shareTags("/shop"),
 };
 
 export default async function ShopPage() {
@@ -61,7 +62,7 @@ export default async function ShopPage() {
                 </Link>
               </p>
             )}
-            <div className={`mt-6 grid gap-6 ${s.wide ? "" : "md:grid-cols-3"}`}>
+            <div className={`mt-6 grid gap-6 ${s.wide ? "" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
               {s.groups.map((g, i) => (
                 <ProductPanel key={g.key} group={g} wide={s.wide} preload={si === 0 && i === 0} />
               ))}

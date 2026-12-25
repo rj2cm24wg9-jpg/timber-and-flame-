@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/sections";
 import { PhoneIcon } from "@/components/icons";
 import { getSettings } from "@/lib/catalog";
 import { BRAND } from "@/config/business";
+import { shareTags } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: "Contact us",
     description: `Call Timber & Flame Firewood on ${s.phoneDisplay} to order logs, kindling or road salt in Crieff, Perthshire, or order online.`,
     alternates: { canonical: "/contact" },
-    openGraph: { url: "/contact" },
+    ...shareTags("/contact"),
   };
 }
 
@@ -58,7 +59,7 @@ export default async function ContactPage() {
         <div className="sheet self-start p-6 md:p-8">
           <h2 className="text-2xl">Want to place an order?</h2>
           <p className="mt-3">
-            It&apos;s quickest online. You&apos;ll see the price before you order, and we&apos;ll contact you to arrange delivery.
+            It&apos;s quickest online. Prices include delivery in Crieff, and we&apos;ll contact you to arrange a time.
           </p>
           <Link href="/shop" className="btn btn-outline mt-6">
             Shop firewood

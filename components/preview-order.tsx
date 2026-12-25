@@ -3,19 +3,12 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { OrderConfirmation } from "./order-confirmation";
-import { PREVIEW_ORDER_KEY, type OrderView } from "@/lib/order-view";
+import { readPreviewOrder, type OrderView } from "@/lib/order-view";
 
 const subscribe = () => () => {};
-const read = () => {
-  try {
-    return sessionStorage.getItem(PREVIEW_ORDER_KEY) ?? "";
-  } catch {
-    return "";
-  }
-};
 
 export function PreviewOrder({ settings }: { settings: React.ComponentProps<typeof OrderConfirmation>["settings"] }) {
-  const stored = useSyncExternalStore(subscribe, read, () => null);
+  const stored = useSyncExternalStore(subscribe, readPreviewOrder, () => null);
   if (stored === null) return <div className="min-h-[60vh]" aria-busy="true" />;
   if (!stored) {
     return (

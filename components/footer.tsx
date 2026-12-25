@@ -6,7 +6,12 @@ import { NAV } from "@/lib/site";
 import type { PublicSettings } from "@/lib/catalog";
 
 export function Footer({ settings }: { settings: PublicSettings }) {
-  const links = [...NAV, { href: "/basket", label: "Basket" }, { href: "/privacy", label: "Privacy" }];
+  const links = [
+    ...NAV,
+    { href: "/basket", label: "Basket" },
+    { href: "/ordering", label: "Ordering and cancelling" },
+    { href: "/privacy", label: "Privacy" },
+  ];
   return (
     <footer className="no-print bg-paint-900 pb-24 text-white md:pb-0">
       <div className="container-site grid gap-10 py-14 md:grid-cols-[1.2fr_1fr_1fr]">

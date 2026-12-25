@@ -34,6 +34,8 @@ export const checkoutSchema = z
     town: trimmed(60).optional().default(""),
     postcode: trimmed(10).optional().default(""),
     notes: trimmed(500).optional().default(""),
+    /** Same for every retry of one order, so a lost reply can't lead to two orders. */
+    attemptId: z.uuid().optional(),
     /** Honeypot — real people never fill this in. */
     website: z.string().max(0).optional().default(""),
   })

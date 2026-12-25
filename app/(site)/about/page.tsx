@@ -4,6 +4,7 @@ import Link from "next/link";
 import bulk from "@/public/images/bulk-bag-of-logs.jpg";
 import { HonestyStand, PageHeader } from "@/components/sections";
 import { getSettings } from "@/lib/catalog";
+import { shareTags } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   description:
     "Timber & Flame is a small firewood business based in Crieff, Perthshire, selling logs, kindling and road salt from an honesty stand and by delivery.",
   alternates: { canonical: "/about" },
-  openGraph: { url: "/about" },
+  ...shareTags("/about"),
 };
 
 export default async function AboutPage() {

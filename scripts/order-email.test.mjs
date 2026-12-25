@@ -86,7 +86,7 @@ test("unconfirmed, cancelled, refunded or sessionless cards cannot notify", asyn
 });
 
 test("free, collection and unpriced delivery stay distinct", async () => {
-  for (const [patch, expected] of [[{ deliveryChargePence: 0 }, "Free"],
+  for (const [patch, expected] of [[{ deliveryChargePence: 0 }, "Included"],
     [{ fulfilment: "COLLECTION" }, "Collection"], [{ deliveryChargePence: null }, "delivery to be confirmed"]]) {
     await sendOwnerNotification({ ...order, ...patch, totalPence: 2400 });
     for (const part of [calls.at(-1).text, calls.at(-1).html]) assert.ok(part.includes(expected));
@@ -134,4 +134,28 @@ test("paid webhook retry recovers the owner message without resending the custom
   assert.ok(await notifyOrderPlaced(row.id, false));
   assert.deepEqual(fetch.mock.calls.map(call => call.arguments[1].headers["Idempotency-Key"]),
     ["order-example-owner","order-example-customer","order-example-owner"]);
+});
+
+test("customer mail switches to Gmail only when nothing can already have been sent", async t => {
+  const nodemailer = (await import("nodemailer")).default;
+  const gmail = [];
+  t.mock.method(nodemailer, "createTransport", () => ({ sendMail: async m => { gmail.push(m); return { accepted: [m.to] }; } }));
+  Object.assign(process.env, { GMAIL_USER: "shop@example.invalid", GMAIL_APP_PASSWORD: "mock" });
+  const timeout = async () => { throw new Error("timeout"); };
+  const status = code => async () => new Response(null, { status: code });
+  for (const [first, second, sent] of [[status(403), null, 1], [timeout, status(409), 0], [timeout, status(403), 0],
+    [status(500), status(403), 0], [status(409), status(409), 0]]) {
+    gmail.length = 0;
+    const replies = [first, second];
+    fetch.mock.mockImplementation(async () => replies.shift()());
+    assert.equal(await sendCustomerConfirmation(order, "01234"), sent === 1);
+    assert.equal(gmail.length, sent);
+  }
+});
+
+test("a preview never sends mail", async () => {
+  process.env.VERCEL_ENV = "preview";
+  assert.equal(await sendOwnerNotification(order), false);
+  assert.equal(await sendCustomerConfirmation(order, "01234"), false);
+  assert.equal(calls.length, 0);
 });

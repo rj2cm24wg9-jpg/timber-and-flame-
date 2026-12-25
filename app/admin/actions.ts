@@ -12,7 +12,12 @@ import { parsePoundsToPence } from "@/lib/money";
 import { CACHE_TAGS } from "@/lib/catalog";
 import { isPreview } from "@/lib/preview";
 
-export type ActionState = { ok?: boolean; error?: string; message?: string };
+export type ActionState = {
+  ok?: boolean;
+  error?: string;
+  message?: string;
+  /** Put back in the login form after a mistake */ email?: string;
+};
 
 /** Previews share the live database, so nothing can be changed from one. */
 const READ_ONLY: ActionState = { error: "This is a preview, so changes are switched off. Use the live site to edit." };
@@ -28,7 +33,7 @@ export async function loginAction(_prev: ActionState, form: FormData): Promise<A
 
   const email = String(form.get("email") ?? "");
   const password = String(form.get("password") ?? "");
-  if (!(await checkCredentials(email, password))) return { error: "Email or password is incorrect." };
+  if (!(await checkCredentials(email, password))) return { error: "Email or password is incorrect.", email };
 
   await startSession(email.trim().toLowerCase());
   redirect("/admin");
@@ -109,7 +114,10 @@ export async function updateProductAction(_prev: ActionState, form: FormData): P
         .string()
         .trim()
         .max(300)
-        .refine((v) => v === "" || v.startsWith("/") || v.startsWith("https://"), "Image must be a /path or https:// URL"),
+        .refine(
+          (v) => v === "" || /^\/images\/[\w.-]+$/.test(v),
+          "Use a photo that's already on the site, like /images/kindling-bag.jpg, or leave it blank.",
+        ),
       active: z.boolean(),
       sortOrder: z.coerce.number().int().min(0).max(999),
     })

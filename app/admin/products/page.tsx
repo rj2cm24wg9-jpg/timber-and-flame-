@@ -76,7 +76,13 @@ export default async function AdminProductsPage() {
                   <label className="field-label" htmlFor={`i-${p.id}`}>
                     Photo (optional)
                   </label>
-                  <input id={`i-${p.id}`} name="image" defaultValue={p.image ?? ""} placeholder="/images/kindling.jpg" className="field" />
+                  <input
+                    id={`i-${p.id}`}
+                    name="image"
+                    defaultValue={p.image ?? ""}
+                    placeholder="/images/kindling-bag.jpg"
+                    className="field"
+                  />
                 </div>
               </div>
               <label className="mt-4 flex items-center gap-3 font-bold">

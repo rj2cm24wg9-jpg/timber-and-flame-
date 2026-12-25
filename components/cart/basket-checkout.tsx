@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { basket, useBasket, useBasketReady } from "./cart-store";
+import { draft, type Typed } from "./checkout-draft";
 import { QuantityStepper } from "../quantity-stepper";
 import { ProductVisual } from "../product-visual";
 import { checkFields, FIELD_ORDER, type CheckoutFields } from "@/lib/checkout-form";
 import { buildQuote, findZone, normalisePostcode, type ZoneRule } from "@/lib/delivery";
 import { formatPence, formatPenceShort } from "@/lib/money";
-import { PREVIEW_ORDER_KEY } from "@/lib/order-view";
+import { savePreviewOrder } from "@/lib/order-view";
 import { savedPostcode } from "@/lib/saved-postcode";
 import type { PublicProduct } from "@/lib/catalog";
 
@@ -40,7 +41,7 @@ const FIELDS: Record<FieldName, { label: string; autoComplete: string; type: str
   postcode: { label: "Postcode", autoComplete: "postal-code", type: "text", maxLength: 10 },
 };
 
-const EMPTY = {
+const EMPTY: Typed = {
   customerName: "",
   phone: "",
   email: "",
@@ -65,7 +66,7 @@ function Checkout(props: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const [fulfilment, setFulfilment] = useState<Fulfilment>("DELIVERY");
-  const [values, setValues] = useState(() => ({ ...EMPTY, postcode: savedPostcode() }));
+  const [values, setValues] = useState(() => draft.get() ?? { ...EMPTY, postcode: savedPostcode() });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   // "done" stays true while the confirmation page loads, so the empty basket never flashes up.
@@ -101,7 +102,9 @@ function Checkout(props: Props) {
   const pay: Pay = payChoice === "CARD" && !cardPossible && props.payLaterEnabled ? "PAY_LATER" : payChoice;
 
   function set(name: string, v: string) {
-    setValues((s) => ({ ...s, [name]: v }));
+    const next = { ...values, [name]: v };
+    draft.set(next);
+    setValues(next);
     if (errors[name]) setErrors((e) => ({ ...e, [name]: "" }));
     if (formError) setFormError(null);
   }
@@ -121,12 +124,13 @@ function Checkout(props: Props) {
     if (Object.keys(problems).length > 0) return showErrors(problems, "Some details are missing or need fixing. They're marked in red.");
     setErrors({});
     setState("sending");
+    const order = { ...values, items: lines, fulfilment, paymentMethod: pay };
     try {
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         // Only IDs + quantities + details. The server sets every price.
-        body: JSON.stringify({ ...values, items: lines, fulfilment, paymentMethod: pay }),
+        body: JSON.stringify({ ...order, attemptId: draft.attemptId(JSON.stringify(order)) }),
       });
       const data = (await res.json().catch(() => ({}))) as CheckoutResponse;
       if (!res.ok || !data.redirectUrl) {
@@ -135,7 +139,8 @@ function Checkout(props: Props) {
       }
       setState("done");
       if (data.redirectUrl.startsWith("/")) {
-        if (data.preview) sessionStorage.setItem(PREVIEW_ORDER_KEY, JSON.stringify(data.preview));
+        if (data.preview) savePreviewOrder(data.preview);
+        draft.clear();
         router.push(data.redirectUrl);
         basket.clear();
       } else {
@@ -143,7 +148,9 @@ function Checkout(props: Props) {
       }
     } catch {
       setState("idle");
-      setFormError("We couldn't reach the website. Check your connection and try again, or give us a call.");
+      setFormError(
+        "We lost the connection before we could confirm your order. It's safe to press the button again: you won't end up with two orders.",
+      );
     }
   }
 
@@ -253,7 +260,7 @@ function Checkout(props: Props) {
                 return (
                   <li
                     key={l.productId}
-                    className="grid grid-cols-[4.5rem_1fr_auto] items-start gap-x-4 gap-y-3 py-4 sm:grid-cols-[5.5rem_1fr_auto]"
+                    className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 py-4 sm:grid-cols-[88px_minmax(0,1fr)_auto]"
                   >
                     <div className="relative row-span-2 aspect-square overflow-hidden rounded-md">
                       <ProductVisual image={p.image} visual={p.visual} name="" sizes="88px" />
@@ -430,8 +437,8 @@ function Checkout(props: Props) {
           </h2>
           <dl className="mt-4 space-y-2">
             {quote.lines.map((l) => (
-              <div key={l.productId} className="flex justify-between gap-4">
-                <dt>
+              <div key={l.productId} className="flex flex-wrap justify-between gap-x-4 min-[19rem]:flex-nowrap">
+                <dt className="min-w-0">
                   {l.quantity} × {l.name}
                 </dt>
                 <dd className="font-bold">{formatPence(l.lineTotalPence)}</dd>
@@ -453,10 +460,10 @@ function Checkout(props: Props) {
                           : formatPence(zone!.chargePence!)}
               </dd>
             </div>
-            <div className="border-line flex items-baseline justify-between gap-4 border-t pt-3">
+            <div className="border-line flex flex-wrap items-baseline justify-between gap-x-4 border-t pt-3">
               <dt className="font-display text-xl font-bold">Total</dt>
               <dd className="text-right">
-                <span className="price text-4xl">{formatPence(quote.totalPence)}</span>
+                <span className="price text-3xl sm:text-4xl">{formatPence(quote.totalPence)}</span>
                 {chargeUnknown && <span className="block">plus delivery</span>}
               </dd>
             </div>
@@ -468,16 +475,33 @@ function Checkout(props: Props) {
             </p>
           )}
 
-          <button type="submit" disabled={sending || blocked} className="btn btn-primary mt-5 w-full text-xl" aria-busy={sending}>
-            {sending ? "Placing your order…" : pay === "CARD" ? `Pay ${formatPence(quote.totalPence)}` : "Place order"}
+          {pay !== "CARD" && !blocked && (
+            <p className="mt-5">
+              By placing this order you agree to pay <strong>{formatPence(quote.totalPence)}</strong>
+              {chargeUnknown ? " plus the delivery cost we agree with you" : ""}.
+            </p>
+          )}
+          <button
+            type="submit"
+            disabled={blocked}
+            className="btn btn-primary mt-3 w-full text-xl"
+            aria-busy={sending}
+            aria-disabled={sending}
+          >
+            {sending ? "Placing your order…" : pay === "CARD" ? `Pay ${formatPence(quote.totalPence)}` : "Place order and pay later"}
           </button>
           {hasSoldOut && <p className="mt-3">Remove the sold-out item to place your order.</p>}
           <p className="mt-4 text-base">
             {pay === "CARD" ? "You'll go to Stripe's secure payment page. " : ""}
-            We only use your details to handle your order.{" "}
+            See{" "}
             <Link href="/privacy" className="link">
-              Privacy
-            </Link>
+              how we use your details
+            </Link>{" "}
+            and{" "}
+            <Link href="/ordering" className="link">
+              how to cancel
+            </Link>{" "}
+            if you change your mind.
           </p>
           <p className="border-line mt-4 border-t pt-4">Rather order by phone? Call {phone}.</p>
         </section>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/sections";
 import { SEASONING_NOTE, WOOD_NOTE } from "@/config/advice";
 import { getSettings } from "@/lib/catalog";
+import { shareTags } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   description:
     "Fully seasoned or part-seasoned, softwood or hardwood: a short, plain guide to choosing, storing and burning logs from Timber & Flame in Crieff.",
   alternates: { canonical: "/guide" },
-  openGraph: { url: "/guide" },
+  ...shareTags("/guide"),
 };
 
 export default async function GuidePage() {
@@ -54,15 +55,15 @@ export default async function GuidePage() {
           <h2 id="fire" className="text-3xl md:text-4xl">
             Softwood or hardwood?
           </h2>
-          <div className="sheet mt-6">
+          <div className="sheet mt-6 overflow-x-auto">
             <table className="w-full table-fixed text-left">
               <thead>
                 <tr className="border-line border-b">
-                  <td className="w-[27%] p-3 sm:w-1/4 sm:p-4" />
-                  <th scope="col" className="font-display p-3 text-lg sm:p-4 sm:text-xl">
+                  <td className="w-[27%] p-2 sm:w-1/4 sm:p-4" />
+                  <th scope="col" className="font-display px-2 py-3 text-base min-[23rem]:text-lg sm:p-4 sm:text-xl">
                     Softwood
                   </th>
-                  <th scope="col" className="font-display p-3 text-lg sm:p-4 sm:text-xl">
+                  <th scope="col" className="font-display px-2 py-3 text-base min-[23rem]:text-lg sm:p-4 sm:text-xl">
                     Hardwood
                   </th>
                 </tr>
@@ -74,11 +75,11 @@ export default async function GuidePage() {
                   ["Good for", "Getting a fire going, quick heat", "Keeping a fire in through the evening"],
                 ].map(([label, soft, hard]) => (
                   <tr key={label}>
-                    <th scope="row" className="p-3 align-top sm:p-4">
+                    <th scope="row" className="px-2 py-3 align-top sm:p-4">
                       {label}
                     </th>
-                    <td className="p-3 align-top sm:p-4">{soft}</td>
-                    <td className="p-3 align-top sm:p-4">{hard}</td>
+                    <td className="px-2 py-3 align-top sm:p-4">{soft}</td>
+                    <td className="px-2 py-3 align-top sm:p-4">{hard}</td>
                   </tr>
                 ))}
               </tbody>

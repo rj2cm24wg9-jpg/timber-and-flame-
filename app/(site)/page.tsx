@@ -25,7 +25,7 @@ export default async function HomePage() {
         <div className="roof-edge" aria-hidden />
         <div className="container-site grid gap-x-12 gap-y-8 py-8 md:py-12 lg:grid-cols-[1fr_1.12fr] lg:items-start">
           <div className="lg:sticky lg:top-28">
-            <h1 className="text-[2.5rem] md:text-6xl">Firewood, delivered in Crieff</h1>
+            <h1 className="text-[clamp(2rem,10.5vw,2.5rem)] md:text-6xl">Firewood, delivered in Crieff</h1>
             <p className="mt-5 max-w-lg text-xl">
               Logs by the bag, the bulk bag or the full pickup load, plus kindling and road salt. Order from the board, or give us a call.
             </p>

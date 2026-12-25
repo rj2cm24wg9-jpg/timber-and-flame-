@@ -4,6 +4,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { getStripe } from "@/lib/stripe";
 import { db, schema } from "@/lib/db";
 import { notifyOrderPlaced } from "@/lib/orders";
+import { isPreview } from "@/lib/preview";
 
 export const runtime = "nodejs";
 
@@ -17,6 +18,8 @@ export const runtime = "nodejs";
  *           checkout.session.expired
  */
 export async function POST(req: Request) {
+  // Previews share the live database. A failure status makes Stripe try again later.
+  if (isPreview()) return NextResponse.json({ error: "Not handled by previews" }, { status: 503 });
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const signature = req.headers.get("stripe-signature");
   if (!secret || !signature) return NextResponse.json({ error: "Not configured" }, { status: 400 });

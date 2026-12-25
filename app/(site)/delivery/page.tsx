@@ -4,6 +4,7 @@ import { PostcodeChecker } from "@/components/postcode-checker";
 import { DeliveryTable, PageHeader } from "@/components/sections";
 import { getDeliveryZones, getSettings } from "@/lib/catalog";
 import { isStripeConfigured } from "@/lib/stripe";
+import { shareTags } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   description:
     "Delivery in Crieff is included in the price of our logs, kindling and road salt. Outside Crieff, check your postcode or call and we'll confirm the cost.",
   alternates: { canonical: "/delivery" },
-  openGraph: { url: "/delivery" },
+  ...shareTags("/delivery"),
 };
 
 export default async function DeliveryPage() {
@@ -20,7 +21,7 @@ export default async function DeliveryPage() {
   const card = isStripeConfigured();
   const steps = [
     ["Choose what you need", "Add logs, kindling or salt to your basket."],
-    ["Tell us where to bring it", "Your postcode shows what delivery costs before you place the order."],
+    ["Tell us where to bring it", "In Crieff, delivery is included. Further out, we'll confirm the cost with you before we deliver."],
     [
       "Place your order",
       card ? "Pay by card, or order now and pay later." : "You get an order number straight away. Nothing is paid online.",

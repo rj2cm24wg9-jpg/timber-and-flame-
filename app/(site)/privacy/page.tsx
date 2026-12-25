@@ -26,7 +26,8 @@ export default async function PrivacyPage() {
           <h2>What we collect</h2>
           <p>
             When you order, we keep your name, phone number, email address, delivery address, anything you write in the notes, and what you
-            ordered.
+            ordered. To stop abuse of the order form, we also check the internet (IP) address it&apos;s sent from. We don&apos;t save that
+            with your order.
           </p>
           <h2>What we use it for</h2>
           <ul>
@@ -34,6 +35,10 @@ export default async function PrivacyPage() {
             <li>To send you an email confirming it.</li>
             <li>To keep the sales records we need for our accounts and tax.</li>
           </ul>
+          <p>
+            The law lets us do this because we need your details to carry out the order you&apos;ve placed, because we have to keep tax
+            records, and because we have a fair business interest in keeping the website safe.
+          </p>
           <p>We don&apos;t sell your details, share them for marketing or add you to a mailing list.</p>
           <h2>Who else handles it</h2>
           <p>
@@ -42,6 +47,8 @@ export default async function PrivacyPage() {
             {card && " If you pay by card, Stripe takes the payment. We never see or store your card number."} Some of these companies may
             process data outside the UK.
           </p>
+          <h2>How long we keep it</h2>
+          <p>We keep order details for as long as we need them to deal with your order and for our tax records, usually about six years.</p>
           <h2>What&apos;s stored on your device</h2>
           <p>
             Your browser remembers what&apos;s in your basket, and a postcode you&apos;ve checked, so you don&apos;t have to enter them
@@ -50,7 +57,7 @@ export default async function PrivacyPage() {
           <h2>Your rights</h2>
           <p>
             You can ask for a copy of the details we hold about you, ask us to correct them, or ask us to delete them if we no longer need
-            them. Call{" "}
+            them. You can also object to how we use them, or ask us to limit it. Call{" "}
             <a href={`tel:${s.phoneE164}`} className="link">
               {s.phoneDisplay}
             </a>

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { NotFoundMessage } from "@/components/not-found-message";
 
+export const metadata = { title: "Page not found" };
+
 export default function NotFound() {
   return (
     <main>

@@ -100,7 +100,3 @@ export const basket = {
     emit({});
   },
 };
-
-export function basketCount(b: Basket): number {
-  return Object.values(b).reduce((s, q) => s + q, 0);
-}

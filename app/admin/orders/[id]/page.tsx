@@ -106,7 +106,7 @@ export default async function AdminOrderPage(props: PageProps<"/admin/orders/[id
                     : tbc
                       ? "TBC"
                       : order.deliveryChargePence === 0
-                        ? "Free"
+                        ? "Included"
                         : formatPence(order.deliveryChargePence!)}
                 </td>
               </tr>

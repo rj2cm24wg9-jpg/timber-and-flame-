@@ -21,7 +21,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/">) {
         </p>
       )}
       {settings.announcement && <p className="bg-ink px-4 py-2 text-center text-base font-bold text-white">{settings.announcement}</p>}
-      <Header phoneDisplay={settings.phoneDisplay} phoneE164={settings.phoneE164} />
+      <Header phoneDisplay={settings.phoneDisplay} phoneE164={settings.phoneE164} onSale={products.map((p) => p.id)} />
       <main id="main" tabIndex={-1} className="flex-1 outline-none focus-visible:shadow-none">
         {children}
       </main>

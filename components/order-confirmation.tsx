@@ -23,7 +23,7 @@ export function OrderConfirmation({ order, settings }: { order: OrderView; setti
   );
 
   return (
-    <div className="container-site max-w-3xl py-10 md:py-14">
+    <div className="container-site max-w-3xl py-10 [overflow-wrap:anywhere] md:py-14">
       {failed ? (
         <>
           <h1 className="text-4xl md:text-5xl">Your payment didn&apos;t go through</h1>
@@ -62,7 +62,11 @@ export function OrderConfirmation({ order, settings }: { order: OrderView; setti
             {paid || awaiting ? "" : " and sort out payment"}.
           </p>
           <p className="mt-3">
-            Need to change something? Call {phone} and give your order number, <strong>{order.orderNumber}</strong>.
+            Need to change something? Call {phone} and give your order number, <strong>{order.orderNumber}</strong>. You can also{" "}
+            <Link href="/ordering" className="link">
+              cancel your order
+            </Link>
+            .
           </p>
         </section>
       )}
@@ -114,7 +118,7 @@ export function OrderConfirmation({ order, settings }: { order: OrderView; setti
           </tfoot>
         </table>
 
-        <div className="border-line mt-6 grid gap-6 border-t pt-6 sm:grid-cols-2">
+        <div className="border-line mt-6 grid gap-6 border-t pt-6 *:min-w-0 sm:grid-cols-2">
           <div>
             <h3 className="text-xl">{delivery ? "Delivering to" : "Collection"}</h3>
             {delivery ? (

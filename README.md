@@ -29,7 +29,8 @@ npm run dev                   # http://localhost:3000
 
 | What | Where | Rebuild needed? |
 |---|---|---|
-| Prices, product names/descriptions, hide/show a product, product photos | `/admin/products` | No |
+| Prices, product names/descriptions, hide/show a product | `/admin/products` | No |
+| Product photos | Add the file to `public/images/` and deploy, then set its path in `/admin/products` | Yes |
 | Delivery zones, charges, postcode prefixes | `/admin/delivery` | No |
 | Phone, email, address, availability text, stand location, banner, pay-later / collection on/off | `/admin/settings` | No |
 | Order status, mark pay-later orders paid, confirm a TBC delivery charge | `/admin/orders/…` | No |
@@ -76,7 +77,7 @@ Vercel previews use the live database, so `lib/preview.ts` makes them safe to cl
 ## Project structure
 
 ```
-app/(site)/        public pages: home, shop, shop/[id], delivery, guide, about, contact, privacy, basket, order/[token]
+app/(site)/        public pages: home, shop, shop/[id], delivery, guide, about, contact, ordering, privacy, basket, order/[token]
 app/admin/         owner area (orders, products, delivery, settings, login)
 app/api/           checkout + Stripe webhook
 components/        UI (header, price board, product panels, basket/checkout, sections)

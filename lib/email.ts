@@ -2,6 +2,7 @@ import "server-only";
 import type { OrderWithItems } from "@/db/schema";
 import { formatPence } from "./money";
 import { BRAND } from "@/config/business";
+import { isPreview } from "./preview";
 import { siteUrl } from "./site";
 
 type Audience = "owner" | "customer";
@@ -46,7 +47,10 @@ function message(o: OrderWithItems, audience: Audience, phone: string) {
   const address = [o.addressLine1, o.addressLine2, o.town, o.postcode].filter(Boolean).join(", ");
   const delivery = collection
     ? "Collection"
-    : [o.deliveryZoneName, pending ? "Charge to be confirmed" : o.deliveryChargePence === 0 ? "Free" : formatPence(o.deliveryChargePence!)]
+    : [
+        o.deliveryZoneName,
+        pending ? "Charge to be confirmed" : o.deliveryChargePence === 0 ? "Included" : formatPence(o.deliveryChargePence!),
+      ]
         .filter(Boolean)
         .join(" — ");
   const title = owner ? "New order" : "Thank you for your order";
@@ -61,7 +65,7 @@ function message(o: OrderWithItems, audience: Audience, phone: string) {
     : `Hi ${o.customerName.split(" ")[0]}, ${
         paid ? "we've received your card payment." : "no payment has been taken yet. We'll explain how to pay when we contact you."
       } ${next}`;
-  const contact = !owner && phone ? `Questions? Call ${phone}.` : "";
+  const contact = owner ? "" : `${phone ? `Questions? Call ${phone}. ` : ""}Your right to cancel, and how to do it: ${siteUrl()}/ordering`;
   const lines = [...o.items]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((i) => ({
@@ -119,7 +123,7 @@ function message(o: OrderWithItems, audience: Audience, phone: string) {
 }
 
 async function send(order: OrderWithItems, audience: Audience, phone = ""): Promise<boolean> {
-  if (!canNotify(order)) return false;
+  if (isPreview() || !canNotify(order)) return false;
   const key = process.env.RESEND_API_KEY?.trim();
   const sender = process.env.RESEND_FROM_EMAIL?.trim() || process.env.ORDER_EMAIL_FROM?.trim();
   const to = audience === "owner" ? ownerEmail() : order.email;
@@ -173,6 +177,7 @@ async function send(order: OrderWithItems, audience: Audience, phone = ""): Prom
     ...(audience === "owner" ? { reply_to: order.email } : {}),
   });
   // An ambiguous timeout must never switch providers or generate a new delivery key.
+  let ambiguous = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const response = await fetch("https://api.resend.com/emails", {
@@ -195,11 +200,14 @@ async function send(order: OrderWithItems, audience: Audience, phone = ""): Prom
         }
       }
       console.error("[email] Resend did not confirm acceptance", { ...context, status: response.status });
-      if (!response.ok && response.status < 500 && ![408, 429].includes(response.status)) {
-        // A definite refusal means nothing was sent, so Gmail can't cause a duplicate.
-        return smtpSend();
+      // 409 means an earlier attempt with the same key is still being handled, so it isn't a refusal.
+      if (!response.ok && response.status < 500 && ![408, 409, 429].includes(response.status)) {
+        // Refused outright, so Gmail can't cause a duplicate unless an earlier attempt got through.
+        return audience === "owner" || !ambiguous ? smtpSend() : false;
       }
+      ambiguous = true;
     } catch {
+      ambiguous = true;
       console.error("[email] Resend request failed", context);
     }
     if (!attempt) await new Promise((resolve) => setTimeout(resolve, 500));

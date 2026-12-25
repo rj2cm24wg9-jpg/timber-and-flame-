@@ -19,5 +19,24 @@ export type OrderView = Pick<
   | "paymentStatus"
 > & { items: Pick<OrderItem, "productName" | "quantity" | "lineTotalPence">[] };
 
-/** Where a preview deployment keeps its sample order: this browser tab only. */
-export const PREVIEW_ORDER_KEY = "tf-preview-order";
+const PREVIEW_ORDER_KEY = "tf-preview-order";
+let held = "";
+
+/** A preview deployment keeps its sample order in this browser tab only. */
+export function savePreviewOrder(order: unknown) {
+  held = JSON.stringify(order);
+  try {
+    sessionStorage.setItem(PREVIEW_ORDER_KEY, held);
+  } catch {
+    /* storage blocked: it lasts until the page is reloaded */
+  }
+}
+
+export function readPreviewOrder(): string {
+  if (held) return held;
+  try {
+    return sessionStorage.getItem(PREVIEW_ORDER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}

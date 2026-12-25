@@ -23,18 +23,18 @@ export function MobileActionBar({ phoneE164, prices }: { phoneE164: string; pric
       aria-label="Call or check out"
       className="border-line no-print fixed inset-x-0 bottom-0 z-30 border-t bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
     >
-      <div className="grid grid-cols-[auto_1fr] gap-2">
-        <a href={`tel:${phoneE164}`} className="btn btn-outline min-h-12 px-4">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+        <a href={`tel:${phoneE164}`} className="btn btn-outline min-h-12 px-[14px]">
           <PhoneIcon className="h-5 w-5" />
           Call
         </a>
         {count > 0 ? (
-          <Link href="/basket" className="btn btn-primary min-h-12">
+          <Link href="/basket" className="btn btn-primary min-h-12 px-[10px]">
             <BasketIcon className="h-5 w-5" />
             Check out, {formatPenceShort(subtotal)}
           </Link>
         ) : (
-          <Link href="/shop" className="btn btn-primary min-h-12">
+          <Link href="/shop" className="btn btn-primary min-h-12 px-[10px]">
             Shop firewood
           </Link>
         )}

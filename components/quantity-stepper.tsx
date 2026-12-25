@@ -24,11 +24,17 @@ export function QuantityStepper({
   const max = ORDER_LIMITS.maxQuantityPerLine;
   // What's being typed, kept apart from the real quantity so the box can be emptied and retyped.
   const [draft, setDraft] = useState<string | null>(null);
-  const button = `grid h-11 place-items-center ${compact ? "w-9 sm:w-11" : "w-11"} hover:bg-paint-100 disabled:opacity-35 disabled:hover:bg-transparent`;
+  const button = `grid h-11 place-items-center ${compact ? "w-[36px] sm:w-[44px]" : "w-[44px]"} hover:bg-paint-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-35 aria-disabled:hover:bg-transparent`;
 
   return (
     <div className="border-ink inline-flex items-center rounded-md border-2 bg-white" role="group" aria-label={`Quantity of ${label}`}>
-      <button type="button" className={button} onClick={() => onChange(value - 1)} disabled={value <= min} aria-label={`One less ${label}`}>
+      <button
+        type="button"
+        className={button}
+        onClick={() => value > min && onChange(value - 1)}
+        aria-disabled={value <= min}
+        aria-label={`One less ${label}`}
+      >
         <MinusIcon className="h-5 w-5" />
       </button>
       <input
@@ -43,16 +49,23 @@ export function QuantityStepper({
           const n = Number.parseInt(text, 10);
           if (n >= 1) onChange(Math.min(max, n));
         }}
+        onKeyDown={(e) => {
+          // Enter confirms the number. Without this it would submit the checkout form around it.
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          setDraft(null);
+          e.currentTarget.select();
+        }}
         onBlur={() => setDraft(null)}
-        className={`h-11 text-center text-xl font-bold ${compact ? "w-8 sm:w-10" : "w-10"}`}
+        className={`h-11 text-center text-xl font-bold ${compact ? "w-8 sm:w-10" : "w-[1.75em]"}`}
         aria-label={`How many: ${label}`}
       />
       <button
         ref={plusRef}
         type="button"
         className={button}
-        onClick={() => onChange(value + 1)}
-        disabled={value >= max}
+        onClick={() => value < max && onChange(value + 1)}
+        aria-disabled={value >= max}
         aria-label={`One more ${label}`}
       >
         <PlusIcon className="h-5 w-5" />

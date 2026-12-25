@@ -1,6 +1,26 @@
 import { BRAND } from "@/config/business";
 import type { PublicProduct, PublicSettings } from "./catalog";
+import type { Metadata } from "next";
 import { siteUrl } from "./site";
+
+const SHARE_IMAGE = {
+  url: "/og.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Timber & Flame Firewood: logs, kindling and road salt, delivered in Crieff",
+};
+
+/**
+ * What Facebook, WhatsApp and others show for a link. Next replaces a parent's
+ * openGraph rather than merging it, so every page needs the full set.
+ */
+export function shareTags(path: string, image?: string | null): Pick<Metadata, "openGraph" | "twitter"> {
+  const images = image ? [{ url: image }] : [SHARE_IMAGE];
+  return {
+    openGraph: { type: "website", locale: "en_GB", siteName: BRAND.name, url: path, images },
+    twitter: { card: "summary_large_image", images },
+  };
+}
 
 const absolute = (path: string) => (path.startsWith("/") ? siteUrl() + path : path);
 

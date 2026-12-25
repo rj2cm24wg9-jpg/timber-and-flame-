@@ -125,8 +125,19 @@ export async function previewOrder(input: CheckoutInput): Promise<OrderView> {
 
 export async function createOrder(input: CheckoutInput, opts: { stripeAvailable: boolean }): Promise<OrderWithItems> {
   if (isPreview()) throw new Error("Orders are never saved from a preview deployment");
+
+  // If the reply to a pay-later order gets lost, the customer presses the button again.
+  // The browser repeats the same attempt ID, so they get the first order back, not a second.
+  const attemptId = input.paymentMethod === "PAY_LATER" ? input.attemptId : undefined;
+  const alreadyPlaced = async () => {
+    const existing = attemptId ? await getOrderWithItems({ id: attemptId }) : null;
+    return existing?.email === input.email.toLowerCase() ? existing : null;
+  };
+  const earlier = await alreadyPlaced();
+  if (earlier) return earlier;
+
   const { quote, details } = await priceOrder(input, opts);
-  const orderId = randomUUID();
+  const orderId = attemptId ?? randomUUID();
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -152,9 +163,11 @@ export async function createOrder(input: CheckoutInput, opts: { stripeAvailable:
       });
       return (await getOrderWithItems({ id: orderId }))!;
     } catch (e) {
-      // 23505 = unique violation → order-number collision (astronomically rare); retry.
-      if ((e as { cause?: { code?: string } }).cause?.code === "23505" || (e as { code?: string }).code === "23505") continue;
-      throw e;
+      // 23505 = unique violation: the same attempt arriving twice at once, or
+      // (astronomically rare) an order-number collision, which is worth a retry.
+      if ((e as { cause?: { code?: string } }).cause?.code !== "23505" && (e as { code?: string }).code !== "23505") throw e;
+      const twin = await alreadyPlaced();
+      if (twin) return twin;
     }
   }
   throw new Error("Could not allocate an order number");
@@ -163,6 +176,7 @@ export async function createOrder(input: CheckoutInput, opts: { stripeAvailable:
 // Serialize duplicate callbacks. A failed invocation cannot leave a committed
 // "sent" marker. Resend also deduplicates a retry after acceptance but before commit.
 export async function notifyOrderPlaced(orderId: string, firstCardPayment = false): Promise<boolean> {
+  if (isPreview()) return false;
   try {
     return await db.transaction(async (tx) => {
       const [row] = await tx.select().from(schema.orders).where(eq(schema.orders.id, orderId)).for("update");

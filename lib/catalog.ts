@@ -23,72 +23,83 @@ export type PublicProduct = {
 export type PublicSettings = typeof DEFAULT_SETTINGS;
 
 /**
- * Public reads of products / zones / settings. Cached and tagged, so an
- * admin edit refreshes every page straight away — no rebuild needed.
- *
- * If the database is unreachable the site still renders from the config
- * defaults, but checkout always re-reads the database and will refuse to
- * take an order without it.
+ * May the config defaults stand in for the database? Only in development, or
+ * in a build that isn't for the live site. Running live, an error is better
+ * than an out-of-date price: Next keeps serving the last good page instead.
  */
-export const getActiveProducts = unstable_cache(
-  async (): Promise<PublicProduct[]> => {
-    try {
-      const p = schema.products;
-      const rows = await db
-        .select({
-          id: p.id,
-          name: p.name,
-          shortDescription: p.shortDescription,
-          unitLabel: p.unitLabel,
-          pricePence: p.pricePence,
-          image: p.image,
-          visual: p.visual,
-          accent: p.accent,
-        })
-        .from(p)
-        .where(eq(p.active, true))
-        .orderBy(asc(p.sortOrder));
-      return rows.map((r) => ({ ...r, soldOut: isSoldOut(r.id) }));
-    } catch (e) {
-      console.error("[catalog] DB unavailable, using config defaults", e);
-      return DEFAULT_PRODUCTS.filter((p) => p.active).map((p) => ({ ...p, image: p.image ?? null, soldOut: isSoldOut(p.id) }));
-    }
+function defaultsAllowed(): boolean {
+  if (process.env.NODE_ENV !== "production") return true;
+  return process.env.NEXT_PHASE === "phase-production-build" && process.env.VERCEL_ENV !== "production";
+}
+
+async function orDefaults<T>(read: () => Promise<T>, defaults: T): Promise<T> {
+  try {
+    return await read();
+  } catch (e) {
+    if (!defaultsAllowed()) throw e;
+    console.error("[catalog] DB unavailable, using config defaults", e);
+    return defaults;
+  }
+}
+
+/*
+ * Public reads of products / zones / settings. Cached and tagged, so an admin
+ * edit refreshes every page straight away, with no rebuild. Errors are thrown
+ * out of the cached functions so that a failure is never stored as a result.
+ */
+const readProducts = unstable_cache(
+  async () => {
+    const p = schema.products;
+    return db
+      .select({
+        id: p.id,
+        name: p.name,
+        shortDescription: p.shortDescription,
+        unitLabel: p.unitLabel,
+        pricePence: p.pricePence,
+        image: p.image,
+        visual: p.visual,
+        accent: p.accent,
+      })
+      .from(p)
+      .where(eq(p.active, true))
+      .orderBy(asc(p.sortOrder));
   },
-  ["active-products-soldout-v1"],
+  ["active-products-v2"],
   { tags: [CACHE_TAGS.catalog], revalidate: 3600 },
 );
 
-export const getDeliveryZones = unstable_cache(
-  async (): Promise<ZoneRule[]> => {
-    try {
-      return await db.select().from(schema.deliveryZones).orderBy(asc(schema.deliveryZones.sortOrder));
-    } catch (e) {
-      console.error("[catalog] DB unavailable, using default zones", e);
-      return DEFAULT_DELIVERY_ZONES;
-    }
-  },
-  ["delivery-zones"],
+export async function getActiveProducts(): Promise<PublicProduct[]> {
+  const rows = await orDefaults<Omit<PublicProduct, "soldOut">[]>(
+    readProducts,
+    DEFAULT_PRODUCTS.filter((p) => p.active),
+  );
+  // Added after the cache, which outlives a deployment, so a new sold-out list applies at once.
+  return rows.map((r) => ({ ...r, soldOut: isSoldOut(r.id) }));
+}
+
+const readZones = unstable_cache(
+  async (): Promise<ZoneRule[]> => db.select().from(schema.deliveryZones).orderBy(asc(schema.deliveryZones.sortOrder)),
+  ["delivery-zones-v2"],
   { tags: [CACHE_TAGS.catalog], revalidate: 3600 },
 );
 
-export const getSettings = unstable_cache(
+export const getDeliveryZones = () => orDefaults<ZoneRule[]>(readZones, DEFAULT_DELIVERY_ZONES);
+
+const readSettings = unstable_cache(
   async (): Promise<PublicSettings> => {
-    try {
-      const [s] = await db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
-      if (s) {
-        const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = s;
-        // Wrong-variant contact addresses bounce (Gmail 550); never publish
-        // them — the correct inbox is timberflame84@gmail.com (no "and").
-        if (rest.contactEmail && /timberandflame(84|86)@gmail\.com/i.test(rest.contactEmail)) {
-          rest.contactEmail = DEFAULT_SETTINGS.contactEmail;
-        }
-        return rest;
-      }
-    } catch (e) {
-      console.error("[catalog] DB unavailable, using default settings", e);
+    const [s] = await db.select().from(schema.siteSettings).where(eq(schema.siteSettings.id, 1));
+    if (!s) return DEFAULT_SETTINGS;
+    const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = s;
+    // Wrong-variant contact addresses bounce (Gmail 550); never publish
+    // them — the correct inbox is timberflame84@gmail.com (no "and").
+    if (rest.contactEmail && /timberandflame(84|86)@gmail\.com/i.test(rest.contactEmail)) {
+      rest.contactEmail = DEFAULT_SETTINGS.contactEmail;
     }
-    return DEFAULT_SETTINGS;
+    return rest;
   },
-  ["site-settings-contact84-v3"],
+  ["site-settings-v4"],
   { tags: [CACHE_TAGS.settings], revalidate: 3600 },
 );
+
+export const getSettings = () => orDefaults<PublicSettings>(readSettings, DEFAULT_SETTINGS);

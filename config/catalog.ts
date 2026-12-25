@@ -48,7 +48,7 @@ export const DEFAULT_PRODUCTS = [
     active: true,
   },
   {
-    id: "fully-seasoned-bulk-hardwood",
+    id: "fully-seasoned-bulk-bag",
     name: "Fully Seasoned Bulk Bag — Hardwood",
     shortDescription: "Fully seasoned hardwood logs supplied in a bulk bag, for a wood burner, fireplace or fire pit.",
     unitLabel: "per bag",
@@ -75,7 +75,7 @@ export const DEFAULT_PRODUCTS = [
   {
     id: "bulk-bag-of-logs",
     name: "Part-Seasoned Bulk Bag — Softwood",
-    shortDescription: "Part-seasoned softwood logs supplied in a bulk bag, for a wood burner, fireplace or fire pit.",
+    shortDescription: "Part-seasoned softwood logs supplied in a bulk bag. They need more time to dry before you burn them.",
     unitLabel: "per bag",
     pricePence: 6500,
     image: "/images/bulk-bag-of-logs.jpg",

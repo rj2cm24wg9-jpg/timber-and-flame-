@@ -9,7 +9,7 @@ import { SEASONING_NOTE, WOOD_NOTE } from "@/config/advice";
 import { getActiveProducts, getDeliveryZones, getSettings } from "@/lib/catalog";
 import { formatPenceShort } from "@/lib/money";
 import { describe, groupProducts } from "@/lib/products";
-import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, productJsonLd, shareTags } from "@/lib/seo";
 
 export const revalidate = 3600;
 
@@ -31,7 +31,7 @@ export async function generateMetadata(props: PageProps<"/shop/[id]">): Promise<
     title: `${p.name}, ${formatPenceShort(p.pricePence)}`,
     description: `${p.shortDescription} ${formatPenceShort(p.pricePence)} ${p.unitLabel}, with delivery in Crieff included.`,
     alternates: { canonical: `/shop/${p.id}` },
-    openGraph: { url: `/shop/${p.id}`, images: [p.image ?? "/og.jpg"] },
+    ...shareTags(`/shop/${p.id}`, p.image),
   };
 }
 

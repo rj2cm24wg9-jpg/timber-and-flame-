@@ -53,7 +53,7 @@ export function AddControl({ product, size = "full" }: { product: Item; size?: "
           ref={addRef}
           type="button"
           onClick={() => set(1)}
-          className={`btn btn-primary ${size === "full" ? "w-full sm:w-auto sm:min-w-56" : "min-h-12 px-5"}`}
+          className={`btn btn-primary ${size === "full" ? "w-full max-w-full sm:w-auto sm:min-w-56" : "min-h-12 px-5"}`}
           aria-label={size === "board" ? `Add ${product.name} to basket` : undefined}
         >
           {size === "board" ? "Add" : "Add to basket"}

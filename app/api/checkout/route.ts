@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { checkoutSchema, fieldErrors } from "@/lib/validation";
 import { CheckoutError, createOrder, notifyOrderPlaced, previewOrder } from "@/lib/orders";
@@ -54,7 +54,8 @@ export async function POST(req: Request) {
     const order = await createOrder(parsed.data, { stripeAvailable });
 
     if (order.paymentMethod === "PAY_LATER") {
-      await notifyOrderPlaced(order.id);
+      // The order is saved, so reply now rather than keep the customer waiting on emails.
+      after(() => notifyOrderPlaced(order.id));
       return NextResponse.json({ redirectUrl: `/order/${order.accessToken}` });
     }
 

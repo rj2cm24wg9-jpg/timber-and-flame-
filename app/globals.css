@@ -48,12 +48,19 @@
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: 6rem;
   }
+  /* Room for the fixed bar on phones, so a focused field is never hidden behind it. */
+  @media (max-width: 767px) {
+    html {
+      scroll-padding-bottom: 6rem;
+    }
+  }
   body {
     background: var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 1.125rem;
     line-height: 1.55;
+    overflow-wrap: break-word;
   }
   h1,
   h2,
@@ -90,6 +97,10 @@
 }
 
 @layer components {
+  /* Let a single column shrink to the screen, so very large text wraps instead of scrolling sideways. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .container-site {
     width: 100%;
     max-width: 75rem;

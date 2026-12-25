@@ -5,14 +5,16 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "./logo";
 import { BasketIcon, CloseIcon, MenuIcon, PhoneIcon } from "./icons";
-import { basketCount, useBasket } from "./cart/cart-store";
+import { useBasket } from "./cart/cart-store";
 import { NAV } from "@/lib/site";
 
-export function Header({ phoneDisplay, phoneE164 }: { phoneDisplay: string; phoneE164: string }) {
+export function Header({ phoneDisplay, phoneE164, onSale }: { phoneDisplay: string; phoneE164: string; onSale: string[] }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
-  const count = basketCount(useBasket());
+  const saved = useBasket();
+  // A saved basket can hold something that has since been taken off sale.
+  const count = onSale.reduce((sum, id) => sum + (saved[id] ?? 0), 0);
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   // Close the mobile menu whenever the route changes or Escape is pressed.
@@ -34,9 +36,9 @@ export function Header({ phoneDisplay, phoneE164 }: { phoneDisplay: string; phon
 
   return (
     <header className="sticky top-0 z-40 bg-white">
-      <div className="container-site flex h-[4.5rem] items-center gap-3 md:h-[5.5rem]">
+      <div className="container-site flex min-h-[72px] flex-wrap items-center gap-x-[12px] md:min-h-[88px]">
         <Link href="/" className="shrink-0 py-1" aria-label="Timber & Flame Firewood, home page">
-          <Logo className="h-14 w-auto md:h-[4.25rem]" />
+          <Logo className="h-[56px] w-auto md:h-[68px]" />
         </Link>
 
         <nav aria-label="Main" className="ml-6 hidden lg:block">
@@ -55,20 +57,20 @@ export function Header({ phoneDisplay, phoneE164 }: { phoneDisplay: string; phon
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-[8px]">
           <a
             href={`tel:${phoneE164}`}
-            className="hidden items-center gap-2 px-3 py-2 font-bold whitespace-nowrap hover:underline sm:inline-flex"
+            className="hidden items-center gap-2 px-3 py-2 font-bold whitespace-nowrap hover:underline min-[40rem]:inline-flex"
           >
             <PhoneIcon className="h-5 w-5" />
             {phoneDisplay}
           </a>
           <Link
             href="/basket"
-            className="btn btn-primary min-h-12 px-3.5"
+            className="btn btn-primary min-h-[48px] px-[14px]"
             aria-label={`Basket, ${count} ${count === 1 ? "item" : "items"}`}
           >
-            <BasketIcon className="h-6 w-6" />
+            <BasketIcon className="h-[24px] w-[24px]" />
             <span className="hidden sm:inline">Basket</span>
             {count > 0 && (
               <span className="text-ink grid h-6 min-w-6 place-items-center rounded-full bg-white px-1.5 text-base" aria-hidden>
@@ -79,7 +81,7 @@ export function Header({ phoneDisplay, phoneE164 }: { phoneDisplay: string; phon
           <button
             ref={toggle}
             type="button"
-            className="btn btn-outline min-h-12 w-12 px-0 lg:hidden"
+            className="btn btn-outline min-h-[48px] w-[48px] px-0 lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? "Close menu" : "Open menu"}

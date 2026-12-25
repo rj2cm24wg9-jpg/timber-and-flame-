@@ -34,7 +34,7 @@ export function ActionForm({
 }) {
   const { state, pending, onSubmit } = useActionSubmit(action);
   return (
-    <form onSubmit={onSubmit} className={className}>
+    <form method="post" onSubmit={onSubmit} className={className}>
       {children}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="submit" className="btn btn-primary" disabled={pending}>
