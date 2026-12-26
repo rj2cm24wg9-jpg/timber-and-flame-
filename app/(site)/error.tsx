@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { DEFAULT_SETTINGS } from "@/config/business";
 
-export default function SiteError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+export default function SiteError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => console.error(error), [error]);
   return (
     <div className="container-site min-h-[55vh] py-14 md:py-20">

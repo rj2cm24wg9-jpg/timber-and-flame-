@@ -3,7 +3,7 @@
 import { DEFAULT_SETTINGS } from "@/config/business";
 
 /** Last resort if the whole layout fails, so it can't rely on the site's own styles. */
-export default function GlobalError({ retry }: { error: Error & { digest?: string }; retry: () => void }) {
+export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <html lang="en-GB">
       <body style={{ font: "18px/1.55 system-ui, sans-serif", color: "#2b1813", margin: 0, padding: "4rem 1.5rem" }}>
